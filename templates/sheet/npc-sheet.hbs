@@ -602,71 +602,8 @@
       </button>
     {{/if}}{{/if}}
 
-    {{!-- Our own two counters, kept in a flag rather than on the actor, for
-         things a5e has no field for. They have always been saved and stepped
-         correctly — counter-name, -val, -max, -inc, -dec and -pip all have
-         handlers — but no template ever drew them, so the whole feature was
-         unreachable. A counter appears once it is named; until then there is
-         only the slim field below to name it in. --}}
-    {{#each customCounters}}
-      {{#if this.name}}
-        <div class="am-a5e-stat am-counter" data-tooltip="{{this.name}}">
-          <input type="text" class="uninput am-counter-name font-label-medium color-text-gold"
-            data-action="counter-name" data-index="{{@index}}"
-            value="{{this.name}}" aria-label="Counter name" />
-          <button type="button" class="button button-borderless button-icon-only"
-            data-action="counter-dec" data-index="{{@index}}"
-            aria-label="Spend one {{this.name}}" data-tooltip="Spend one">
-            <i class="fa-solid fa-minus"></i>
-          </button>
-
-          {{!-- The same bar the resources and exertion wear. The maximum stays
-               typeable, since a counter is ours and has no dialog behind it;
-               it just sits inside the bar instead of beside it.
-
-               The pips are gone. They said exactly what the bar says, and said
-               it in a row as wide as the maximum was high — a counter with a
-               max of twenty was twenty little circles. --}}
-          {{#if this.max}}
-            <div class="meter progress am-tracker-meter"
-              style="--bar-percentage: {{this.pct}}%">
-              <div class="label">
-                <input type="number" class="value uninput am-counter-value"
-                  data-action="counter-val" data-index="{{@index}}"
-                  value="{{this.value}}" min="0" aria-label="{{this.name}}" />
-                <span class="separator">/</span>
-                <input type="number" class="max uninput am-counter-max"
-                  data-action="counter-max" data-index="{{@index}}"
-                  value="{{this.max}}" min="0" aria-label="{{this.name}} maximum" />
-              </div>
-            </div>
-          {{else}}
-            <input type="number" class="uninput am-counter-value"
-              data-action="counter-val" data-index="{{@index}}"
-              value="{{this.value}}" min="0" aria-label="{{this.name}}" />
-            <span class="am-counter-sep color-text-lighter">/</span>
-            <input type="number" class="uninput am-counter-max"
-              data-action="counter-max" data-index="{{@index}}"
-              value="{{this.max}}" min="0" aria-label="{{this.name}} maximum" />
-          {{/if}}
-
-          <button type="button" class="button button-borderless button-icon-only"
-            data-action="counter-inc" data-index="{{@index}}"
-            aria-label="Regain one {{this.name}}" data-tooltip="Regain one">
-            <i class="fa-solid fa-plus"></i>
-          </button>
-        </div>
-      {{/if}}
-    {{/each}}
-
-    {{#if freeCounter.available}}
-      <div class="am-a5e-stat am-counter am-counter-new">
-        <input type="text" class="uninput am-counter-name"
-          data-action="counter-name" data-index="{{freeCounter.index}}"
-          value="" placeholder="+ counter" aria-label="Name a new counter"
-          data-tooltip="Name it to start counting" />
-      </div>
-    {{/if}}
+    {{!-- Every tracker is a5e's own (system.resources), the same on any sheet:
+         the sheet's own counters were moved into them (A5eFixes.trackersInSystem). --}}
   </div>
 
   {{!-- ── Tab strip ──────────────────────────────────────────────────────── --}}

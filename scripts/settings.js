@@ -15,6 +15,11 @@ export function registerSettings() {
     scope: 'world', config: false, type: Number, default: 0
   });
 
+  // One-time world migration marker: every tracker an a5e one, hand-written ones untouched by rests (A5eFixes.trackersInSystemOnce)
+  game.settings.register(AM.ID, 'trackersInSystem', {
+    scope: 'world', config: false, type: Number, default: 0
+  });
+
   game.settings.register(AM.ID, 'loggingLevel', {
     name: 'am.settings.logger.name', hint: 'am.settings.logger.hint',
     scope: 'client', config: true, type: String,

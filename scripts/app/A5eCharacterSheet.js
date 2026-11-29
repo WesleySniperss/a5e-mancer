@@ -211,6 +211,11 @@ export class A5eCharacterSheet extends ActorSheet {
             const { A5eFixes } = await import('../utils/a5eFixes.js');
             return ((await A5eFixes.resourceEntries?.(actor)) ?? []).map(n => `${n}: kept count of`);
           });
+          // Every tracker an a5e one, the hand-written ones untouched by rests (2026-11-29)
+          await step('trackers', async () => {
+            const { A5eFixes } = await import('../utils/a5eFixes.js');
+            return (await A5eFixes.trackersInSystem?.(actor)) ?? [];
+          });
           // Learned magic maneuvers brought to the catalogue (2026-11-06)
           await step('magic maneuvers', async () => {
             const { MagicManeuverPack } = await import('../utils/magicManeuverPack.js');
@@ -895,20 +900,10 @@ export class A5eCharacterSheet extends ActorSheet {
       hasActive: allFeatures.some((f) => !!f.activation)
     };
 
-    // Custom counters — stored in actor flags
-    const savedCounters = actor.getFlag(MODULE_ID, 'customCounters') ?? [{}, {}];
-    const customCounters = [0, 1].map(i => {
-      const s   = savedCounters[i] ?? {};
-      const val = s.value ?? 0;
-      const max = s.max   ?? 0;
-      /* The pips are gone from the sheet — the bar says the same thing in the
-         width of a bar rather than in a row of circles as long as the maximum
-         is high. What the bar needs instead is the percentage. */
-      return {
-        name: s.name ?? '', value: val, max,
-        pct: max > 0 ? pct01(val, max) : 0
-      };
-    });
+    /* The sheet's own two counters (flag customCounters) are gone: a store of
+       ours that no other sheet saw. Every tracker is a5e's own now, so it is
+       the same on any sheet and travels with the character - the user's
+       words, 2026-11-29. A5eFixes.trackersInSystem moved them over. */
     /* ── The lock ─────────────────────────────────────────────────────────
        a5e's sheet opens locked and puts a padlock at the top; unlocking is
        what reveals the edit, delete and configure controls, and what makes
@@ -1267,10 +1262,6 @@ export class A5eCharacterSheet extends ActorSheet {
     };
     const hasBonuses = bonuses.categories.some(c => c.items.length);
 
-    /* The first slot with no name yet, so the strip can offer one field to
-       name it in rather than two empty counters nobody asked for. */
-    const freeIndex = customCounters.findIndex(c => !c.name);
-    const freeCounter = { available: freeIndex !== -1, index: Math.max(0, freeIndex) };
     /* The tracker row used to be hidden when it held nothing. Exertion lives
        on it now and every character has that, so there is nothing left to
        guard and the flag is gone with the guard. */
@@ -1870,7 +1861,7 @@ export class A5eCharacterSheet extends ActorSheet {
       weapons, maneuvers, maneuverGroups, spells, spellGroups, spellSlots,
       spellBooks, spellBookNav, spellBookResources, spellBookUnsorted, spellBookHomeName,
       features, feats, allFeatures, featuresBySource, featureFilters,
-      customCounters, freeCounter,
+
       effectGroups, bonuses, hasBonuses, interactionGroups, settings,
       /* Which page of the Notes tab is open. a5e opens a character on
          Character Details and a monster on Notes, and remembers the choice
@@ -4227,7 +4218,9 @@ export class A5eCharacterSheet extends ActorSheet {
       let slug = 'tracker';
       for (let i = 2; slug in have; i++) slug = `tracker-${i}`;
       await this.actor.update({
-        [`system.resources.${slug}`]: { type: 'uses', slug, name: 'New Tracker', value: 0, max: '', per: 'longRest' }
+        /* A tracker written on the sheet keeps what is written in it: a5e's
+           own "year", a period no rest reaches (A5eFixes.trackersInSystem) */
+        [`system.resources.${slug}`]: { type: 'uses', slug, name: 'New Tracker', value: 0, max: '', per: 'year' }
       });
     });
     el.querySelectorAll('[data-action="resource-remove"]').forEach(b =>
@@ -4379,60 +4372,8 @@ export class A5eCharacterSheet extends ActorSheet {
       })
     );
 
-    /* Custom counters */
-    const saveCounter = async (index) => {
-      const counters = this.actor.getFlag(MODULE_ID, 'customCounters') ?? [{}, {}];
-      const name  = el.querySelector(`[data-action="counter-name"][data-index="${index}"]`)?.value ?? '';
-      const value = parseInt(el.querySelector(`[data-action="counter-val"][data-index="${index}"]`)?.value) || 0;
-      const max   = parseInt(el.querySelector(`[data-action="counter-max"][data-index="${index}"]`)?.value) || 0;
-      counters[index] = { name, value, max };
-      /* setFlag redraws; update with render: false does not. The figures are
-         already on screen — the player typed them. */
-      await this.actor.update(
-        { [`flags.${MODULE_ID}.customCounters`]: counters }, { render: false });
-    };
-
-    /* Redrawn on rename because naming an empty slot is what turns the
-       placeholder field into a counter — without this it saves and nothing
-       visibly happens. */
-    el.querySelectorAll('[data-action="counter-name"]').forEach(inp =>
-      inp.addEventListener('change', async () => {
-        await saveCounter(parseInt(inp.dataset.index));
-        this.render(false);
-      })
-    );
-    el.querySelectorAll('[data-action="counter-val"]').forEach(inp =>
-      inp.addEventListener('change', async () => {
-        await saveCounter(parseInt(inp.dataset.index));
-        paintMeter(inp);
-      })
-    );
-    el.querySelectorAll('[data-action="counter-max"]').forEach(inp =>
-      inp.addEventListener('change', async () => {
-        await saveCounter(parseInt(inp.dataset.index));
-        paintMeter(inp);
-      })
-    );
-    el.querySelectorAll('[data-action="counter-inc"]').forEach(btn =>
-      btn.addEventListener('click', async () => {
-        const idx  = parseInt(btn.dataset.index);
-        const inp  = el.querySelector(`[data-action="counter-val"][data-index="${idx}"]`);
-        const maxEl = el.querySelector(`[data-action="counter-max"][data-index="${idx}"]`);
-        const max  = parseInt(maxEl?.value) || Infinity;
-        const cur  = parseInt(inp?.value) || 0;
-        if (inp && cur < max) { inp.value = cur + 1; await saveCounter(idx); paintMeter(inp); }
-      })
-    );
-    el.querySelectorAll('[data-action="counter-dec"]').forEach(btn =>
-      btn.addEventListener('click', async () => {
-        const idx = parseInt(btn.dataset.index);
-        const inp = el.querySelector(`[data-action="counter-val"][data-index="${idx}"]`);
-        const cur = parseInt(inp?.value) || 0;
-        if (inp && cur > 0) { inp.value = cur - 1; await saveCounter(idx); paintMeter(inp); }
-      })
-    );
-    /* The pip row is gone from the sheet — the bar replaced it — so the
-       handler that set a counter by clicking one went with it. */
+    /* The sheet's own counters and their handlers are gone: every tracker is
+       a5e's own (A5eFixes.trackersInSystem), stepped by resource-step. */
 
     /* ── The Features tab: a search and two filters ─────────────────────
 

@@ -22,6 +22,7 @@ export class A5eFixes {
     this.hudPalette();
     this.quantityConsumers();
     this.resourceEntriesWatch();
+    this.trackersInSystemOnce().catch((err) => AM.log(1, 'Trackers not moved into a5e:', err));
   }
 
   /**
@@ -442,6 +443,89 @@ export class A5eFixes {
       } catch { /* the roll data as a5e made it */ }
       return data;
     };
+  }
+
+  /**
+   * Every tracker on a character is a5e's own, so it is the same on any sheet
+   * and travels with the character like the rest of its data. The user's
+   * words (2026-11-29): "these trackers must be the same whatever the sheet,
+   * and carry over like all the data; it all has to be the system's".
+   *   - The sheet's own two counters (flag customCounters - "Ментальність"
+   *     92/100, "Дні простою" 15) were a store of ours that no other sheet
+   *     saw. Each becomes an a5e tracker: "uses" with its maximum, or a
+   *     "counter" when it had none. The flag goes.
+   *   - A tracker written by hand is left alone by rests, as those counters
+   *     always were. a5e gives every resource a recovery period and a long
+   *     rest puts each one it covers back to its maximum, or 0 with no
+   *     maximum (an XP 34000/34000; measured 5 -> 0): shortRest, recharge,
+   *     round, turn, minute, hour, longRest and day. a5e has no "never"; its
+   *     own "year" is one no rest, round or turn reaches, so that is what is
+   *     stored - a5e's value, valid without this module.
+   * What a class gives - a granted resource, its maximum from the class
+   * table - still comes back with a rest, as does exertion.
+   * @returns {Promise<string[]>} what changed, for Fill In to say
+   */
+  static async trackersInSystem(actor) {
+    if (!actor?.isOwner || !foundry.utils.isNewerVersion(game.system?.version ?? '0', '1.4.999')) return [];
+    const stored = actor._source?.system?.resources ?? {};
+    if ('classResources' in stored) return [];   // 1.4's shape: not migrated yet
+    const KEEP = 'year';
+    if (!CONFIG.A5E?.resourceRecoveryOptions?.[KEEP]) return [];
+    const RESTS = new Set(['shortRest', 'recharge', 'round', 'turn', 'minute', 'hour', 'longRest', 'day', 'never']);
+    const prepared = actor.system?.resources ?? {};
+    const granted = new Set((actor.grants?.byType?.('resource') ?? [])
+      .map((g) => g.config?.slug || g.name?.slugify?.({ strict: true }) || ''));
+    const update = {}, said = [];
+    for (const [slug, r] of Object.entries(stored)) {
+      if (!r || typeof r !== 'object' || r.type === 'item' || !RESTS.has(r.per)) continue;
+      if (granted.has(slug) || prepared[slug]?.grantedBy) continue;
+      update[`system.resources.${slug}.per`] = KEEP;
+      said.push(`${r.name || slug}: no longer changes on a rest`);
+    }
+    const counters = actor._source?.flags?.[AM.ID]?.customCounters;
+    if (Array.isArray(counters)) {
+      const taken = new Set(Object.keys(stored));
+      for (const c of counters) {
+        const name = String(c?.name ?? '').trim();
+        if (!name) continue;
+        const base = name.slugify?.({ strict: true }) || 'tracker';
+        let slug = base;
+        for (let i = 2; taken.has(slug); i++) slug = `${base}-${i}`;
+        taken.add(slug);
+        const value = Math.max(0, Number(c.value) || 0);
+        const max = Math.max(0, Number(c.max) || 0);
+        update[`system.resources.${slug}`] = max > 0
+          ? { type: 'uses', slug, name, value, max: String(max), per: KEEP }
+          : { type: 'counter', slug, name, value, per: KEEP };
+        said.push(`${name}: now one of the character's own trackers`);
+      }
+      update[`flags.${AM.ID}.-=customCounters`] = null;
+    }
+    if (!Object.keys(update).length) return [];
+    await actor.update(update);
+    return said;
+  }
+
+  /**
+   * trackersInSystem for the whole world, once (setting trackersInSystem),
+   * on the active GM's client. Once, so a tracker someone later chooses to
+   * refill, in a5e's own resource window, is not set back at every load.
+   */
+  static async trackersInSystemOnce() {
+    if (!game.user?.isGM || game.users?.activeGM?.id !== game.user.id) return;
+    let done = 0;
+    try { done = Number(game.settings.get(AM.ID, 'trackersInSystem')) || 0; } catch { return; }
+    if (done >= 1) return;
+    let count = 0;
+    for (const actor of game.actors ?? []) {
+      try { count += (await this.trackersInSystem(actor)).length; }
+      catch (err) { AM.log(2, `Trackers of ${actor.name} not moved into a5e:`, err); }
+    }
+    await game.settings.set(AM.ID, 'trackersInSystem', 1);
+    if (count) {
+      AM.log(3, `${count} tracker change(s): the sheet's counters are a5e trackers, and hand-written trackers keep their values on a rest`);
+      ui.notifications.info(`${AM.NAME}: the trackers on character sheets are all a5e's own now, and a rest no longer changes the ones written by hand.`);
+    }
   }
 
   /**
