@@ -195,7 +195,8 @@ Hooks.once('ready', () => { try { PartRolls.install(); } catch (err) { AM.log(1,
 /* The scene's graphics lost, a dead dice box, a page that loads again by itself: said, mended where it can be,
    and kept in a record for a5eMancer.sessionReport() (graphicsGuard.js). */
 Hooks.once('ready', () => { try { GraphicsGuard.install(); } catch (err) { AM.log(1, 'graphics guard failed:', err); } });
-Hooks.once('setup', () => { try { GraphicsGuard.shadeDice(); } catch (err) { AM.log(1, 'light graphics, dice:', err); } });
+// On a phone light graphics comes on by itself, once, before the canvas is drawn - see GraphicsGuard.phoneDefault
+Hooks.once('setup', () => { try { GraphicsGuard.phoneDefault?.(); } catch (err) { AM.log(1, 'light graphics, phone:', err); } try { GraphicsGuard.shadeDice(); } catch (err) { AM.log(1, 'light graphics, dice:', err); } });
 
 /* A character's darkvision carried to their token (tokenVision.js). */
 Hooks.once('ready', () => { try { TokenVision.installHooks(); } catch (err) { AM.log(1, 'Token vision hooks failed:', err); } });

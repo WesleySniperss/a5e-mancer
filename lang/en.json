@@ -207,6 +207,7 @@
   "am.graphics.refused": "A5e Mancer: the browser is refusing graphics to this page after the earlier failures. Reloading will not help: close the browser completely, every window of it, and open it again.",
   "am.graphics.dice-off": "A5e Mancer: Dice So Nice could not start its 3D dice (the browser gave it no graphics), so rolls now show at once. 3D dice come back when the page is loaded again.",
   "am.graphics.reloaded": "A5e Mancer: Foundry loaded this page again at {at} because {why}.",
+  "am.graphics.phone-light": "A5e Mancer: on this phone the map is drawn in light graphics (normal resolution, no 3D dice), so the phone has the memory to hold the game. Walls, light and vision are as always. Configure Settings, A5e Mancer, Light graphics turns it off.",
   "am.graphics.crashed": "A5e Mancer: the page before this one ended at about {at} without closing - the browser tab crashed or was thrown out, usually for lack of memory.",
   "am.mm.no-spell": "{name}: no spell of 1st level or higher was cast since your last turn, so no exertion was spent.",
   "am.mm.short-exertion": "{name} costs {n} exertion, and only {have} is left.",

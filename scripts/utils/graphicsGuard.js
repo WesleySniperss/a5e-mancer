@@ -356,6 +356,63 @@ export class GraphicsGuard {
   }
 
   /**
+   * On a phone, light graphics comes on by itself, once. The user asked for it
+   * on 2026-11-29 ("for the phone turn it on just like that"): the one
+   * exception to "nothing turns itself on" (2026-11-11), which still holds for
+   * every computer.
+   * An iPhone 13 dropped the world right after loading, as GM and as a player.
+   * Emulated, the tab held ~1.7-1.9 GB: the map drawn at the screen's 3x (nine
+   * times the pixels in every full-screen buffer) and a second full-screen
+   * WebGL canvas for the 3D dice. Light graphics draws at 1x, in Foundry's Low
+   * mode, at 30 fps, with no light animation and no 3D dice on that phone.
+   * Walls, light, vision and fog of war are unchanged.
+   * Once per device: a phone where it is turned off again keeps it off, and one
+   * where it was chosen already is left as it is.
+   * At setup, before the canvas reads these settings. So the values are written
+   * straight to the client store here, not through the setting's onChange,
+   * which is an import away and too late for this load.
+   * @returns {boolean} whether it was turned on now
+   */
+  static phoneDefault() {
+    let store = null;
+    try { store = game.settings.storage.get('client'); } catch { /* below */ }
+    store ??= globalThis.localStorage;
+    if (!store) return false;
+    const DONE = `${AM.ID}.lightGraphics.phone`;
+    try {
+      if (store.getItem(DONE)) return false;
+      if (!this.#isPhone()) return false;
+      store.setItem(DONE, '1');
+      if (store.getItem(`${AM.ID}.lightGraphics`) !== null) return false;   // chosen on this phone already
+    } catch { return false; }
+    const kept = {};
+    for (const [scope, key, value] of this.LIGHT) {
+      const id = `${scope}.${key}`;
+      try {
+        kept[id] = game.settings.get(scope, key);
+        store.setItem(id, JSON.stringify(value));
+      } catch (err) { AM.log(2, `Light graphics on a phone: ${id} could not be set`, err); }
+    }
+    try {
+      store.setItem(`${AM.ID}.lightGraphicsBefore`, JSON.stringify(kept));
+      store.setItem(`${AM.ID}.lightGraphics`, JSON.stringify(true));
+    } catch { return false; }
+    AM.log(3, 'A phone: light graphics turned on, once');
+    Hooks.once('ready', () => ui.notifications?.info(game.i18n.localize('am.graphics.phone-light'), { permanent: false }));
+    return true;
+  }
+
+  /** A phone: an iPhone or Android phone, or a touch screen whose short side is a phone's */
+  static #isPhone() {
+    const ua = String(globalThis.navigator?.userAgent ?? '');
+    if (/iPhone|iPod/.test(ua) || /Android.*Mobile/.test(ua)) return true;
+    try {
+      const side = Math.min(screen.width, screen.height);
+      return matchMedia('(pointer: coarse)').matches && side > 0 && side <= 500;
+    } catch { return false; }
+  }
+
+  /**
    * No 3D dice on this computer while light graphics is on. Dice So Nice keeps
    * a user's choices on the user, so "show no dice" written there would follow
    * the GM to every computer. It is set on this page's copy of the user alone,
