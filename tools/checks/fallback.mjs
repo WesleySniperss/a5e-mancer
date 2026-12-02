@@ -60,12 +60,13 @@ try {
     const { HouseRules } = await import('/modules/a5e-mancer/scripts/utils/houseRules.js');
     for (const c of game.combats.filter(c => c.getFlag('a5e-mancer', 'test') === 'AM fallback')) await c.delete();
     for (const a of game.actors.filter(x => /^AM fallback /.test(x.name))) await a.delete();
-    if (!canvas.scene) {
-      const scene = game.scenes.active ?? game.scenes.contents[0];
-      await scene.view();
-      for (let i = 0; i < 120 && !(canvas.ready && canvas.scene?.id === scene.id); i++) await wait(250);
+    {
+      const scene = canvas.scene ?? game.scenes.active ?? game.scenes.contents[0];
+      if (!scene.active) await scene.activate();
+      if (canvas.scene?.id !== scene.id) await scene.view();
+      for (let i = 0; i < 480 && !(canvas.ready && canvas.scene?.id === scene.id); i++) await wait(250);
+      if (canvas.scene?.id !== scene.id) throw new Error('the scene never drew: ' + scene.name);
     }
-    if (!canvas.scene.active) await canvas.scene.activate();
 
     /* The House Rules folder and its Fall Back master */
     const folder = HouseRules.folder();
@@ -122,7 +123,10 @@ try {
     const ally = await mk('AM fallback ally', 'character');
     const [weapon] = await ally.createEmbeddedDocuments('Item', [dagger]);
     await wait(1200);
+    /* a5e adds the basic actions after the actor is made, from its compendium: slow on a busy machine */
+    await until(() => defender.items.some(i => FallBack.isFallBack(i)), 30000);
     const fb = defender.items.find(i => FallBack.isFallBack(i));
+    if (!fb) throw new Error('a5e gave the new actor no Fall Back (items: ' + defender.items.map(i => i.name).join(', ') + ')');
     out.newActor = fb ? { same: same(fb), rule: /is exposed/.test(fb.system.description), trigger: Object.values(fb.system.actions ?? {})[0]?.activation?.reactionTrigger ?? null } : null;
 
     const made = await canvas.scene.createEmbeddedDocuments('Token', [
@@ -195,6 +199,7 @@ try {
   failures++;
   console.log(`  FAIL  the check could not go on: ${err.message}`);
 }
+for (const l of b.console.filter(l => /Error while adding|House Rules/i.test(l)).slice(0, 6)) console.log('        console: ' + l.slice(0, 300).replace(/\n/g, ' | '));
 const bad = b.console.filter(l => /^\[(error|exception)\]/.test(l) && /a5e-mancer/i.test(l));
 if (bad.length) failures++;
 console.log(`  ${bad.length ? 'FAIL' : 'ok  '}  the console: ${bad.length} errors naming a5e-mancer`);
