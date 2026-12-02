@@ -211,6 +211,11 @@ export class A5eCharacterSheet extends ActorSheet {
             const { A5eFixes } = await import('../utils/a5eFixes.js');
             return ((await A5eFixes.resourceEntries?.(actor)) ?? []).map(n => `${n}: kept count of`);
           });
+          // Items with a master in the world's House Rules folder take its version (2026-12-02)
+          await step('house rules', async () => {
+            const { HouseRules } = await import('../utils/houseRules.js');
+            return (await HouseRules.apply?.(actor)) ?? [];
+          });
           // Every tracker an a5e one, the hand-written ones untouched by rests (2026-11-29)
           await step('trackers', async () => {
             const { A5eFixes } = await import('../utils/a5eFixes.js');

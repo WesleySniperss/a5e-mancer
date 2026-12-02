@@ -21,6 +21,8 @@ import { CardSummary } from './utils/cardSummary.js';
 import { SiteText } from './utils/siteText.js';
 import { ConditionAutomation } from './utils/conditionAutomation.js';
 import { ManeuverSaves } from './utils/maneuverSaves.js';
+import { FallBack } from './utils/fallBack.js';
+import { HouseRules } from './utils/houseRules.js';
 import { AbilityWatch } from './utils/abilityWatch.js';
 import { DocumentLinks } from './utils/documentLinks.js';
 import { LinkMend } from './utils/linkMend.js';
@@ -64,6 +66,10 @@ Hooks.on('init', () => {
   try { ConditionAutomation.install(); } catch (err) { console.error('a5e-mancer | condition automation:', err); }
   // Ice's and Psychic's disadvantage on the next save, on the creature the spell struck - see maneuverSaves.js
   try { ManeuverSaves.install(); } catch (err) { console.error('a5e-mancer | maneuver saves:', err); }
+  // The table's Fall Back: from any melee attack; an attacker that follows is exposed - see fallBack.js
+  try { FallBack.install(); } catch (err) { console.error('a5e-mancer | fall back:', err); }
+  // The world's House Rules folder: an actor's item follows its master there - see houseRules.js
+  try { HouseRules.install(); } catch (err) { console.error('a5e-mancer | house rules:', err); }
 
   // Ability scores: what was wrong and put right told to the GM, every change when asked - see abilityWatch.js
   try { AbilityWatch.install(); } catch (err) { console.error('a5e-mancer | ability watch:', err); }

@@ -15,6 +15,16 @@ export function registerSettings() {
     scope: 'world', config: false, type: Number, default: 0
   });
 
+  // The table's Fall Back: from any melee attack, and an attacker that follows is exposed (utils/fallBack.js)
+  game.settings.register(AM.ID, 'fallBackRule', {
+    name: 'am.settings.fall-back.name', hint: 'am.settings.fall-back.hint',
+    scope: 'world', config: true, type: Boolean, default: true, requiresReload: true
+  });
+  // One-time world marker: the Fall Back master made in the world's House Rules folder (utils/houseRules.js)
+  game.settings.register(AM.ID, 'fallBackSeeded', {
+    scope: 'world', config: false, type: Number, default: 0
+  });
+
   // One-time world migration marker: every tracker an a5e one, hand-written ones untouched by rests (A5eFixes.trackersInSystemOnce)
   game.settings.register(AM.ID, 'trackersInSystem', {
     scope: 'world', config: false, type: Number, default: 0
