@@ -60,6 +60,11 @@ try {
     const { HouseRules } = await import('/modules/a5e-mancer/scripts/utils/houseRules.js');
     for (const c of game.combats.filter(c => c.getFlag('a5e-mancer', 'test') === 'AM fallback')) await c.delete();
     for (const a of game.actors.filter(x => /^AM fallback /.test(x.name))) await a.delete();
+    if (!canvas.scene) {
+      const scene = game.scenes.active ?? game.scenes.contents[0];
+      await scene.view();
+      for (let i = 0; i < 120 && !(canvas.ready && canvas.scene?.id === scene.id); i++) await wait(250);
+    }
     if (!canvas.scene.active) await canvas.scene.activate();
 
     /* The House Rules folder and its Fall Back master */
@@ -146,7 +151,8 @@ try {
       button?.click();
       for (let i = 0; i < 40 && !fx(); i++) await wait(100);
       const e = fx();
-      out.exposed = e ? { name: e.name, dur: [e.duration?.value, e.duration?.units, e.duration?.expiry].join(' '), startCombatant: e.start?.combatant === combat.combatants.find(c => c.actorId === attacker.id)?.id, grants: e.system?.changes?.[0]?.key } : null;
+      out.exposed = e ? { name: e.name, dur: [e.duration?.value, e.duration?.units, e.duration?.expiry].join(' '), startCombatant: e.start?.combatant === combat.combatants.find(c => c.actorId === attacker.id)?.id, grants: (e.system?.changes ?? []).map(c => c.key).join() } : null;
+      out.incoming = attacker.system.rolls?.attack?.meleeWeaponAttack?.incoming?.rollMode ?? null;
 
       /* The ally attacks it: advantage, and Exposed is spent */
       canvas.tokens.setTargets([tok(attacker).id]); await wait(400);
@@ -180,8 +186,8 @@ try {
   check(r.edit?.followedMs != null && r.edit?.backMs != null, 'the master edited: every copy in play follows, and back again', JSON.stringify(r.edit));
   check(r.sidebar === null || (r.sidebar.leftAlone && r.sidebar.onScene != null), 'an actor only in the sidebar: left alone, follows once put on the scene', JSON.stringify(r.sidebar));
   console.log(`        a pass with nothing to do: ${r.idlePassMs} ms`);
-  check(r.button && !!r.exposed && r.exposed.startCombatant && / turnStart$/.test(r.exposed.dur) && r.exposed.grants === 'flags.a5e.effects.grants.rollMode.attack.all',
-    'the Fall Back card\'s Followed: Exposed on the attacker, until the start of its next turn', JSON.stringify({ button: r.button, exposed: r.exposed }));
+  check(r.button && !!r.exposed && r.exposed.startCombatant && / turnStart$/.test(r.exposed.dur) && /meleeWeaponAttack\.incoming\.rollMode/.test(r.exposed.grants) && r.incoming === 1,
+    'the Fall Back card\'s Followed: Exposed on the attacker (attacks against it: advantage), until the start of its next turn', JSON.stringify({ button: r.button, exposed: r.exposed, incoming: r.incoming }));
   check(/^2d20/.test(r.attack?.formula ?? '') && /kh|adv/.test(r.attack?.formula ?? '') && r.attack.spent,
     'the next attack against it, by an ally: advantage, and Exposed is spent', JSON.stringify(r.attack));
   check(r.turns?.join() === 'defender:on,ally:on,attacker:off', 'not attacked: gone at the start of the attacker\'s next turn', r.turns?.join(', '));

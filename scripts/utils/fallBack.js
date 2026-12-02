@@ -23,9 +23,10 @@ import { HouseRules } from './houseRules.js';
  *     Back follows it (HouseRules): change it there and they all change.
  *   - A Fall Back card has a button, "Followed": it puts Exposed on the
  *     attacker (the creature whose turn it is, or the one targeted when no
- *     fight is on) until the start of its next turn. Exposed is a5e's own
- *     "attacks against this creature have advantage" (the key its own
- *     restrained and paralyzed use), so a5e rolls the advantage itself.
+ *     fight is on) until the start of its next turn. Exposed adds an
+ *     advantage to the creature's incoming roll mode for every attack type,
+ *     which an attacker's roll reads from its target, so a5e rolls the
+ *     advantage itself ("Target - Exposed" in its roll).
  *   - The first attack made against an exposed creature spends it: the card
  *     of an attack keeps the creatures targeted as it was made, and the
  *     active GM's client takes the effect off them.
@@ -169,7 +170,10 @@ export class FallBack {
       origin: by?.uuid ?? null,
       description: `<p>${this.#esc(game.i18n.localize('am.fallBack.exposed-hint'))}</p>`,
       showIcon: CONST.ACTIVE_EFFECT_SHOW_ICON?.ALWAYS ?? 2,
-      system: { changes: [{ key: 'flags.a5e.effects.grants.rollMode.attack.all', type: 'override', value: 1, phase: 'initial' }] },
+      /* a5e 1.5.1's "grants" key (flags.a5e.effects.grants.rollMode.attack.all) is listed but never
+         expanded, so it gives nothing; the attacker's roll reads the target's incoming roll mode */
+      system: { changes: Object.keys(CONFIG.A5E?.attackTypes ?? { meleeWeaponAttack: 1, rangedWeaponAttack: 1, meleeSpellAttack: 1, rangedSpellAttack: 1 })
+        .map(type => ({ key: `system.rolls.attack.${type}.incoming.rollMode`, type: 'add', value: 1, phase: 'initial' })) },
       flags: { [AM.ID]: { [this.FLAG]: { by: by?.uuid ?? null } } }
     };
     const time = SpellConditions.timing('nextStart', null, attacker);
