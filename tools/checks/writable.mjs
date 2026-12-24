@@ -62,12 +62,12 @@ for (const [path, kind, who] of FIELDS) {
   if (who === 'character' && !isCharacter) continue;
   const key = path.split('.').pop();
 
-  /* An html page is written by a textarea carrying the path; a short field by
-     an input carrying the key. Either way: something on the page that takes
+  /* An html page is written by Foundry's own editor carrying the path (once a
+     textarea); a short field by an input carrying the key. Either way: something on the page that takes
      typing and says where it goes. */
   const byPath = q(root, `[data-path="${path}"]`);
   const byKey  = q(root, `[data-key="${key}"]`);
-  const control = [...byPath, ...byKey].find(el => el.tag === 'textarea' || el.tag === 'input');
+  const control = [...byPath, ...byKey].find(el => ['prose-mirror', 'textarea', 'input'].includes(el.tag));
 
   let ok = !!control, detail;
   if (!control) {
@@ -76,6 +76,7 @@ for (const [path, kind, who] of FIELDS) {
     /* And it has to hold what is stored, or the first save wipes it. */
     const holds = control.tag === 'textarea'
       ? (control.textContent ?? '').includes(key)
+      : control.tag === 'prose-mirror' ? String(control.attrs.value ?? '').includes(key)
       : String(control.attrs.value ?? '').length > 0;
     ok = holds;
     detail = holds

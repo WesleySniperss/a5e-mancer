@@ -50,6 +50,10 @@ function balanced(html) {
   return stack.length === 0;
 }
 
+/** Is there a link on these words in a5e's own text? */
+const { norm } = core;
+const linkedAlready = (html, words) => [...html.matchAll(/(?:@UUID\[[^\]]+\]|\[\[\/condition [^\]]+\]\])\{([^}]*)\}/g)].some(([, on]) => norm(on).includes(norm(words)));
+
 // ---- every entry, on its own document's text
 let entries = 0, links = 0, linked = 0, adds = 0, placed = 0, missingDocs = 0;
 const strays = [];
@@ -73,11 +77,12 @@ for (const [id, e] of Object.entries(SITE_TEXT.entries)) {
   for (const [words, t, occ] of e.links ?? []) {
     links++;
     const spot = occurrences(filled, words)[occ];
-    if (spot?.linkable) linked++;
+    /* a5e has since linked it itself: the entry is kept for the text of an older a5e */
+    if (spot?.linkable || linkedAlready(html, words)) linked++;
     else strays.push(`${doc.name}: "${words}" #${occ} has no free place`);
   }
   const markup = (out.match(/@UUID\[|\[\[\/condition /g) || []).length - (html.match(/@UUID\[|\[\[\/condition /g) || []).length;
-  ok(markup >= (e.links ?? []).length, `${doc.name}: ${(e.links ?? []).length} links, ${markup} put in`);
+  ok(markup >= (e.links ?? []).filter(([words]) => !linkedAlready(html, words)).length, `${doc.name}: ${(e.links ?? []).length} links, ${markup} put in`);
 }
 ok(missingDocs === 0, `${missingDocs} entries name a document neither a5e's packs nor the imported ones hold`);
 ok(linked === links, `${links - linked} of ${links} links found no place`);

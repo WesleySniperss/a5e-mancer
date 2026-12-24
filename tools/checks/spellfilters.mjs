@@ -28,7 +28,7 @@ for await (const [key, v] of db.iterator()) {
 }
 await db.close();
 
-const sys = readFileSync('c:/Users/Jonkm/AppData/Local/FoundryVTT/Data/systems/a5e/a5e.js', 'utf8');
+const sys = readFileSync((process.env.A5E_SYSTEM ?? 'c:/Users/Jonkm/AppData/Local/FoundryVTT/Data/systems/a5e') + '/a5e.js', 'utf8');
 const readBlock = (name) => {
   const at = sys.indexOf(name + ' = {');
   if (at < 0) return {};

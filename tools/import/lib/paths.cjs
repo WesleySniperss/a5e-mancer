@@ -13,7 +13,7 @@ module.exports = {
   APP,
   PUBLIC: path.join(APP, 'public') + path.sep,                // core icons live here
   CLASSIC_LEVEL: path.join(APP, 'node_modules', 'classic-level'),
-  SYSTEM: path.join(DATA, 'systems', 'a5e'),
+  SYSTEM: process.env.A5E_SYSTEM || path.join(DATA, 'systems', 'a5e'),   // the release the table plays may be newer than the local one
   WORLDS: path.join(DATA, 'worlds'),
   CACHE,
   PACKS: path.join(CACHE, 'packs'),                           // a5e's packs as JSON

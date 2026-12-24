@@ -13,7 +13,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 const R = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..') + path.sep;
-const SYS = 'c:/Users/Jonkm/AppData/Local/FoundryVTT/Data/systems/a5e/';
+const SYS = (process.env.A5E_SYSTEM ?? 'c:/Users/Jonkm/AppData/Local/FoundryVTT/Data/systems/a5e') + '/';
 
 function readAll(root, exts, skip = /node_modules|[\\/]\.git|packs$/) {
   const out = [];

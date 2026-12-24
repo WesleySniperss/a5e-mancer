@@ -24,7 +24,16 @@ globalThis.foundry = {
     duplicate: (o) => JSON.parse(JSON.stringify(o ?? null)),
     randomID: () => 'abc123', diffObject: () => ({}),
     objectsEqual: (a, b) => JSON.stringify(a) === JSON.stringify(b),
-    escapeHTML: (s) => String(s)
+    escapeHTML: (s) => String(s),
+    /* Foundry's, for plain versions. The sheet has asked it which a5e this is
+       since 1.5's trackers; without it every check that renders one died here,
+       from 2.99.0 to 2.99.9, and nobody was told. */
+    isNewerVersion: (a, b) => {
+      const p = (v) => String(v).split('.').map(n => Number(n) || 0);
+      const [x, y] = [p(a), p(b)];
+      for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0);
+      return false;
+    }
   },
   applications: {
     api: { DialogV2: { confirm: async () => false }, ApplicationV2: class {}, HandlebarsApplicationMixin: (b) => b },

@@ -46,11 +46,12 @@ const SYS = at >= 0 ? argv[at + 1] : path.resolve(R, '..', '..', 'systems', 'a5e
 const WANT_PACKS = argv.includes('--packs');
 
 /* What this file was last brought up to date with. */
-const CHECKED_WITH = '1.5.1';
+const CHECKED_WITH = '1.5.6';
 
-/* 1.5.0 added resource (in ResourceGrants.ts: the file names are read both ways). */
+/* 1.5.0 added resource (in ResourceGrants.ts: the file names are read both ways),
+   1.5.5 hitDice (a plain bonus, on the Bonuses tab like the rest; no pack uses it yet). */
 const KNOWN_GRANT_TYPES = new Set([
-  'ability', 'attack', 'currency', 'damage', 'exertion', 'expertiseDice', 'feature', 'healing',
+  'ability', 'attack', 'currency', 'damage', 'exertion', 'expertiseDice', 'feature', 'healing', 'hitDice',
   'hitPoint', 'initiative', 'item', 'maneuver', 'movement', 'proficiency', 'resource', 'rollOverride',
   'senses', 'settings', 'skill', 'skillSpecialty', 'spell', 'trait'
 ]);
@@ -64,7 +65,7 @@ const KNOWN_SHAPES = new Set([
   'feature/-', 'feature/limited', 'feature/pool', 'healing/-', 'hitPoint/-', 'initiative/-',
   'item/-', 'item/limited', 'maneuver/limited', 'maneuver/pool', 'movement/-', 'proficiency/-',
   'resource/-', 'rollOverride/-', 'senses/-', 'settings/-', 'skill/-', 'skillSpecialty/-',
-  'skillSpecialty/limited', 'spell/limited', 'spell/pool', 'trait/-', '/-'
+  'skillSpecialty/limited', 'skillSpecialty/pool', 'spell/limited', 'spell/pool', 'trait/-', '/-'
 ]);
 const KNOWN_ITEM_TYPES = new Set(['archetype', 'background', 'class', 'culture', 'destiny', 'feature',
   'heritage', 'maneuver', 'object', 'spell', 'interaction', 'hacking', 'monsterFeature']);

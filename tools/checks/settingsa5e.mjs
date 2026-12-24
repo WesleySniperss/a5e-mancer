@@ -19,7 +19,7 @@ import { readFileSync } from 'fs';
 import { buildSheet, q, R } from './lib/sheetdom.mjs';
 import { buildNPCSheet } from './lib/npcdom.mjs';
 
-const map = JSON.parse(readFileSync('c:/Users/Jonkm/AppData/Local/FoundryVTT/Data/systems/a5e/a5e.js.map', 'utf8'));
+const map = JSON.parse(readFileSync((process.env.A5E_SYSTEM ?? 'c:/Users/Jonkm/AppData/Local/FoundryVTT/Data/systems/a5e') + '/a5e.js.map', 'utf8'));
 const src = (re) => { const i = map.sources.findIndex((s) => re.test(s)); return i < 0 ? null : map.sourcesContent[i]; };
 
 /* Which sub-page each actor type sees. */

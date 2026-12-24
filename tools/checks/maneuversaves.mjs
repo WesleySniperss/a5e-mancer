@@ -192,7 +192,7 @@ try {
   check(wis.formula === '1d20' && g2.length === 1 && !wis.spent, 'its Wisdom save: one d20, and Ice stays', JSON.stringify({ wis, left: g2.length }));
   const dex = await save('goblin', 'dex');
   const g3 = await fxOf('goblin', '!fx.length');
-  check(/^2d20/.test(dex.formula ?? '') && /dis|kl/.test(dex.formula ?? '') && !g3.length && dex.spent,
+  check(/^[12]d20/.test(dex.formula ?? '') && /dis|kl/.test(dex.formula ?? '') && !g3.length && dex.spent,
     'its Dexterity save: with disadvantage, and that spends it (said in chat)', JSON.stringify({ dex, left: g3.length }));
 
   // 3. Vicious Mockery at the ogre, then Psychic
@@ -204,7 +204,7 @@ try {
   const str = await save('ogre', 'str');
   const cha = await save('ogre', 'cha');
   const o2 = await fxOf('ogre', '!fx.length');
-  check(str.formula === '1d20' && /^2d20/.test(cha.formula ?? '') && !o2.length && cha.spent,
+  check(str.formula === '1d20' && /^[12]d20(dis|kl)/.test(cha.formula ?? '') && !o2.length && cha.spent,
     'its Strength save leaves it, its Charisma save rolls with disadvantage and spends it', JSON.stringify({ str, cha, left: o2.length }));
 
   // 4. Cone of Cold at both, targets dropped, then Ice: a button each

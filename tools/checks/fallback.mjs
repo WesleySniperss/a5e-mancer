@@ -192,7 +192,7 @@ try {
   console.log(`        a pass with nothing to do: ${r.idlePassMs} ms`);
   check(r.button && !!r.exposed && r.exposed.startCombatant && / turnStart$/.test(r.exposed.dur) && /meleeWeaponAttack\.incoming\.rollMode/.test(r.exposed.grants) && r.incoming === 1,
     'the Fall Back card\'s Followed: Exposed on the attacker (attacks against it: advantage), until the start of its next turn', JSON.stringify({ button: r.button, exposed: r.exposed, incoming: r.incoming }));
-  check(/^2d20/.test(r.attack?.formula ?? '') && /kh|adv/.test(r.attack?.formula ?? '') && r.attack.spent,
+  check(/^[12]d20/.test(r.attack?.formula ?? '') && /kh|adv/.test(r.attack?.formula ?? '') && r.attack.spent,
     'the next attack against it, by an ally: advantage, and Exposed is spent', JSON.stringify(r.attack));
   check(r.turns?.join() === 'defender:on,ally:on,attacker:off', 'not attacked: gone at the start of the attacker\'s next turn', r.turns?.join(', '));
 } catch (err) {

@@ -16,6 +16,7 @@ import { GrantRepair } from '../utils/grantRepair.js';
 import { WeaponSpells } from '../utils/weaponSpells.js';
 import { ForeignMarkup } from '../utils/foreignMarkup.js';
 import { PartRolls } from '../utils/partRolls.js';
+import { ItemMove } from '../utils/itemMove.js';
 
 const MODULE_ID = 'a5e-mancer';
 
@@ -507,6 +508,9 @@ export class A5eCharacterSheet extends ActorSheet {
    * with nothing new — see #gather.
    */
   async _render(force = false, options = {}) {
+    /* The template's own parts come from the server while the world loads, and
+       on a slow machine a sheet can be opened before they are here. */
+    if (!AM.partialsReady) await AM.partials;
     if (!force) {
       /* A change of turn. Core asks every combatant's sheet to redraw on each
          one (Combat#updateCombatantActors, renderContext "updateCombat"), and
@@ -2986,10 +2990,9 @@ export class A5eCharacterSheet extends ActorSheet {
      dragging a row duplicated the item rather than moving it — we had no
      drop handling at all, so the default was all there was.
 
-     Containers are a5e's own idea and it already knows the move:
-     Item#updateContainer takes the target's uuid, lifts the item out of
-     whichever container it was in and puts it in the new one. Dropping
-     anywhere that is not a container passes '' and takes it out.
+     Containers are a5e's own idea; how an item goes into one and out of it
+     differs between its versions, and itemMove.js knows both. Dropping
+     anywhere that is not a container passes '' and takes the item out.
 
      Source: src/documents/sheets/ActorSheet.svelte.ts, read out of the
      system's own a5e.js.map. */
@@ -3069,15 +3072,8 @@ export class A5eCharacterSheet extends ActorSheet {
     }
 
     if (item.type === 'object') {
-      if (item.parent?.id === this.actor.id) {
-        await item.updateContainer?.(options.containerUuid);
-        return item;
-      }
-      const source = item.toObject();
-      foundry.utils.setProperty(source, 'system.containerId', options.containerUuid);
-      const created = (await this.actor.createEmbeddedDocuments('Item', [source]))?.[0];
-      await created?.updateContainer?.(options.containerUuid);
-      return created;
+      if (item.parent?.uuid === this.actor.uuid) return ItemMove.toContainer(item, options.containerUuid);
+      return ItemMove.drop(this.actor, item, options.containerUuid);
     }
 
     /* Spells and destinies have branches of their own in a5e's drop, and this

@@ -25,7 +25,7 @@ for await (const [key, v] of db.iterator()) {
 await db.close();
 
 /* a5e's seventeen, read from the system rather than listed here. */
-const A5E = 'c:/Users/Jonkm/AppData/Local/FoundryVTT/Data/systems/a5e/a5e.js';
+const A5E = (process.env.A5E_SYSTEM ?? 'c:/Users/Jonkm/AppData/Local/FoundryVTT/Data/systems/a5e') + '/a5e.js';
 const src = (await import('fs')).readFileSync(A5E, 'utf8');
 const at = src.indexOf('classSpellLists');
 const open = src.indexOf('{', at);
