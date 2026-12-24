@@ -4,31 +4,12 @@
   <fieldset>
     <legend>{{localize 'am.app.spells.tooltip'}}</legend>
 
-    {{!-- Spells an origin gives in its own text. a5e has no grant type for
-          spells, so these are recorded nowhere and were never gained. Shown
-          before the class block because they apply even to a non-caster. --}}
-    {{#if hasOriginSpells}}
-      <div class="am-origin-spells">
-        <p class="am-hint">
-          <i class="fa-solid fa-circle-info"></i> {{localize 'am.spells.origin-note'}}
-        </p>
-        <ul class="am-origin-spell-list">
-          {{#each originSpells}}
-            <li><strong>{{this.source}}</strong> — {{this.label}}</li>
-          {{/each}}
-        </ul>
-      </div>
-      <hr />
-    {{/if}}
-
     {{!-- Spells the chosen features let the character pick. Before the class
           block, because a feature can give one to any class. --}}
     {{> am-bonus-spells choices=bonusSpellChoices}}
+    {{#if spellInfo}}{{#if bonusSpellChoices.length}}<hr />
+    <h3><i class="fa-solid fa-book-sparkles"></i> {{localize 'am.app.spells.class-title'}}</h3>{{/if}}{{/if}}
 
-    {{!-- The browser opens on spellInfo, not on the class. An origin can owe a
-          cantrip to a character whose class casts nothing at all, and gating on
-          the class meant that cantrip was announced above and then had nowhere
-          to be chosen. --}}
     {{#if spellInfo}}
 
         <p>{{localize 'am.app.spells.preamble'}}</p>
@@ -157,13 +138,13 @@
             <div class="am-card-grid am-inline-card-grid am-spell-inline-grid" data-type="spell-inline" role="list">
               {{#each visibleSpells}}
                 <button type="button"
-                        class="am-card {{#if this.isSelected}}am-card-selected am-card-selected-spell{{/if}}"
+                        class="am-card {{#if this.isSelected}}am-card-selected am-card-selected-spell{{/if}} {{#if this.duplicate}}am-card-known{{/if}}"
                         role="listitem"
                         data-action="toggleSpell"
                         data-uuid="{{this.uuid}}"
                         data-level="{{this.level}}"
                         data-name="{{this.name}}"
-                        data-tooltip="{{this.name}}">
+                        {{#if this.duplicate}}aria-disabled="true" data-tooltip="{{localize 'am.grants.duplicate-hint'}}"{{else}}data-tooltip="{{this.name}}"{{/if}}>
                   <img class="am-card-img" src="{{this.img}}" alt="" loading="lazy">
                   <span class="am-card-name">{{this.name}}</span>
                   <div class="am-card-meta">
@@ -190,14 +171,7 @@
           <p class="am-loading"><i class="fas fa-spinner fa-spin"></i> {{localize 'am.app.loading'}}</p>
         {{/if}}
 
-        {{!-- Hidden form inputs --}}
-        {{#each selectedCantripUuids}}
-          <input type="hidden" name="cantripUuids[]" value="{{this}}" />
-        {{/each}}
-        {{#each selectedSpellUuids}}
-          <input type="hidden" name="spellUuids[]" value="{{this}}" />
-        {{/each}}
-
+    {{else if bonusSpellChoices.length}}
     {{else if classSelected}}
 
         <div class="am-info-placeholder">

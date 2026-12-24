@@ -826,6 +826,35 @@ Residue with no spell before it (nothing, and a warning), and gives a character 
 copy as 2.97.0 had it for `refreshLearned`, which Fill In runs: brought to the
 catalogue once, and left alone the second time.
 
+## `builder.mjs` — live, no canvas
+
+    node tools/checks/builder.mjs --url <a copy's url> --user <a GM's user id>
+
+"Check the builder: is it logical, is nothing doubled" (2026-12-24). It clicks the
+character builder through as a player would: the button under the steps walks to
+the review with a heritage chosen and every step fits the window; of two cards
+clicked at once the last one counts; a change of background keeps the biography,
+closing the window keeps the draft, the sidebar's button brings an open builder
+forward; open choices are listed before a character is made and nothing is made
+without a name. Then what came twice: a language the archetype gives cannot be
+picked again, a skill and a tool from two sides offer another in their place (a5e's
+own rule), combat traditions are asked on the Maneuvers step only and the fighter
+gets two, Wild Talent is asked once and gives one power, a double click makes one
+character, and no item, spell or proficiency is on it twice. And the gold: a set
+is paid for out of it, and the character has what the builder said. About a minute
+and a quarter; run it with no other GM logged in.
+
+## `containers.mjs` — live, no canvas
+
+    node tools/checks/containers.mjs --url <a copy's url> --user <a GM's user id>
+
+Objects dragged on our sheet: into a container and out of it, and from one actor
+to another (`scripts/utils/itemMove.js`). a5e keeps containers in two ways, a
+list up to 1.5.4 and only `system.containerId` after it, so run it on both when
+that code changes. It found that a batch of actors does not come back from
+`Actor.create` in the order it was asked for, and that a5e looks for what was in
+a deleted box: contents go first, the innermost box before the outer one.
+
 ## `partrolls.mjs` — live, with the canvas
 
     node tools/checks/partrolls.mjs --url <a copy's url> --user <a GM's user id> [--shots <dir>]

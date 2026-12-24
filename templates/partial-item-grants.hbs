@@ -26,7 +26,7 @@
           {{!-- `duplicate` means the character already has it, from themselves or from
                 another choice in this build, so picking it would gain nothing. --}}
           <button type="button"
-            class="am-filter-pill {{#if this.selected}}am-pill-active{{/if}} {{#if this.duplicate}}am-pill-duplicate{{/if}}"
+            class="am-filter-pill {{#if this.selected}}am-pill-active{{/if}} {{#if this.duplicate}}am-pill-duplicate{{/if}}" aria-pressed="{{#if this.selected}}true{{else}}false{{/if}}"
             {{#if this.duplicate}}disabled aria-disabled="true"{{/if}}
             data-action="toggleGrantOption"
             data-grant-source="{{../grantType}}"
@@ -48,36 +48,9 @@
           </span>
         {{/if}}
       </div>
-      {{!-- The same card grid the maneuver, spell and feat pickers use, so every
-            choice in the module looks and behaves alike. Right-click any card
-            for its full text. --}}
-      {{#if this.baseEntries.length}}
-        <p class="am-hint">{{localize 'am.grants.always-granted'}}:</p>
-        <div class="am-card-grid am-inline-card-grid" role="list">
-          {{#each this.baseEntries}}
-            <div class="am-card am-card-granted" role="listitem"
-                 data-uuid="{{this.key}}" data-name="{{this.label}}" data-img="{{this.img}}">
-              <img class="am-card-img" src="{{this.img}}" alt="" loading="lazy">
-              <span class="am-card-name">{{this.label}}</span>
-              <div class="am-card-meta">
-                <span class="am-known-pip"><i class="fa-solid fa-check"></i></span>
-                {{#if this.asksInProse}}
-                  {{!-- a5e states this choice in the text and records it nowhere,
-                        so nothing can ask for it. Say so rather than let it pass. --}}
-                  <span class="am-feature-manual"
-                        data-tooltip="{{localize 'am.grants.manual-choice-hint'}}">
-                    <i class="fa-solid fa-hand-pointer"></i>
-                  </span>
-                {{/if}}
-              </div>
-            </div>
-          {{/each}}
-        </div>
-      {{/if}}
-
       {{#if this.options.length}}
-        {{!-- Its own heading. Without it the cards ran on from "Always granted"
-              above and the choice read as something already given. --}}
+        {{!-- The choice first, what comes anyway after it: the question used to
+              stand under a page of answers. --}}
         <p class="am-hint am-choose-label">
           <i class="fa-solid fa-hand-pointer"></i>
           {{localize 'am.grants.choose-n' n=this.total}}
@@ -101,6 +74,33 @@
                 </div>
               {{/if}}
             </button>
+          {{/each}}
+        </div>
+      {{/if}}
+
+      {{!-- The same card grid the maneuver, spell and feat pickers use, so every
+            choice in the module looks and behaves alike. Right-click any card
+            for its full text. --}}
+      {{#if this.baseEntries.length}}
+        <p class="am-hint">{{localize 'am.grants.always-granted'}}:</p>
+        <div class="am-card-grid am-inline-card-grid" role="list">
+          {{#each this.baseEntries}}
+            <div class="am-card am-card-granted" role="listitem"
+                 data-uuid="{{this.key}}" data-name="{{this.label}}" data-img="{{this.img}}">
+              <img class="am-card-img" src="{{this.img}}" alt="" loading="lazy">
+              <span class="am-card-name">{{this.label}}</span>
+              <div class="am-card-meta">
+                <span class="am-known-pip"><i class="fa-solid fa-check"></i></span>
+                {{#if this.asksInProse}}
+                  {{!-- a5e states this choice in the text and records it nowhere,
+                        so nothing can ask for it. Say so rather than let it pass. --}}
+                  <span class="am-feature-manual"
+                        data-tooltip="{{localize 'am.grants.manual-choice-hint'}}">
+                    <i class="fa-solid fa-hand-pointer"></i>
+                  </span>
+                {{/if}}
+              </div>
+            </div>
           {{/each}}
         </div>
       {{/if}}

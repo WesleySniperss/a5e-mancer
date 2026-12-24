@@ -34,7 +34,16 @@ const MONSTERS = (() => {
 })();
 const monsterFor = (name) => { for (const v of M.variants(name)) if (MONSTERS.has(v)) return MONSTERS.get(v); return null; };
 /* a5e's adventuring gear, for a background's suggested equipment */
-const GEAR = (() => { const map = new Map(); for (const g of packDocs('adventuringGear')) for (const v of M.variants(g.name)) if (!map.has(v)) map.set(v, g); return map; })();
+/* Plain gear before magic, a5e's own before the Voidrunner's Codex, the cheap before the dear: "brass
+   knuckles" in a list of suggested gear was the +3 pair (8000 gp), and "a tent" the communal one. */
+const GEAR = (() => {
+  const COIN = { cp: 0.01, sp: 0.1, ep: 0.5, gp: 1, pp: 10, cr: 1 };
+  const rank = (g) => (/\+\d/.test(g.name) || !['mundane', '', undefined].includes(g.system?.rarity) ? 1e9 : 0)
+    + (g.system?.source === 'voidrunnersCodex' ? 1e6 : 0) + (g.system?.price?.value ?? 0) * (COIN[g.system?.price?.denomination] ?? 1);
+  const map = new Map();
+  for (const g of packDocs('adventuringGear').sort((a, b) => rank(a) - rank(b))) for (const v of M.variants(g.name)) if (!map.has(v)) map.set(v, g);
+  return map;
+})();
 const gearFor = (name) => { for (const v of M.variants(name)) if (GEAR.has(v)) return GEAR.get(v); return null; };
 const blocksOfHtml = (html) => N.units(html).flatMap((u) => /^(ul|ol)$/.test(u.tag) ? [...u.html.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => N.text(m[1])) : u.tag === 'table' ? [] : [u.text]);
 function grantsFrom(blocks, idBase, level = 0) {
@@ -637,31 +646,7 @@ function destinyDocs(list, row) {
 }
 const PACK = 'Compendium.world.a5e-mancer-imported.Item.';
 
-/* What a rebuild would change only because a5e's own lists grew stays as the last build had it. The icons
-   are voted for by the names of a5e's documents, so a5e's new gear and maneuvers moved ten of them (an
-   Armored Corset drawn as a saw). And a grant's id is hashed over its keys, so a5e's new tools gave two
-   tool grants new ids; a character's applied grants are known by id. A document new to this build, or a
-   grant of a kind the last build did not have, is made as before. */
-const LAST = (() => {
-  try { return new Map(JSON.parse(fs.readFileSync(path.join(P.OUT, 'a5etools-content.json'), 'utf8')).map((d) => [d._id, d])); }
-  catch { return new Map(); }
-})();
-function keepStable(d) {
-  const last = LAST.get(d._id);
-  if (!last) return;
-  if (last.img && last.img !== d.img && iconOk(last.img)) d.img = last.img;
-  const now = d.system?.grants;
-  if (!now) return;
-  const before = Object.values(last.system?.grants ?? {});
-  const kind = (g) => `${g.grantType}|${g.proficiencyType ?? ''}|${g.label ?? ''}|${g.level ?? 0}`;
-  for (const [gid, g] of Object.entries({ ...now })) {
-    if (last.system?.grants?.[gid]) continue;
-    const was = before.filter((x) => kind(x) === kind(g) && !now[x._id]);
-    if (was.length !== 1 || Object.values(now).filter((x) => kind(x) === kind(g)).length !== 1) continue;
-    delete now[gid];
-    now[was[0]._id] = { ...g, _id: was[0]._id };
-  }
-}
+const { keepStable } = require('./lib/stable.cjs')('a5etools-content', iconOk);
 
 /* ── run ──────────────────────────────────────────────────────────── */
 const docs = [];

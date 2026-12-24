@@ -7,15 +7,15 @@
  * how ImportedPack knows the pack is out of date.
  *
  *   88 archetypes
- *   985 features
+ *   980 features
  *   314 exploration challenges
- *   117 spells and psionic powers
+ *   25 spells and psionic powers
  *   381 items
  *   85 maneuver
  *   20 background
  *   7 destiny
  *   313 monsters
- *   20 heritage
+ *   19 heritage
  *   33 culture
  *
  * Archetypes by class:
@@ -47,10 +47,10 @@ export const GENERATED = {
   files: [
     { file: 'scripts/data/imported/a5etools-archetypes.json', count: 622, documents: 'Item', hash: '18js5qi' },
     { file: 'scripts/data/imported/a5etools-challenges.json', count: 314, documents: 'JournalEntry', hash: '13w5or4' },
-    { file: 'scripts/data/imported/a5etools-content.json', count: 763, documents: 'Item', hash: '5wxt00' },
+    { file: 'scripts/data/imported/a5etools-content.json', count: 671, documents: 'Item', hash: '1oubepe' },
     { file: 'scripts/data/imported/a5etools-monsters.json', count: 313, documents: 'Actor', hash: 'x30uzw' },
-    { file: 'scripts/data/imported/a5etools-origins.json', count: 351, documents: 'Item', hash: 'r6bi6r' }
+    { file: 'scripts/data/imported/a5etools-origins.json', count: 345, documents: 'Item', hash: 'j5bt5s' }
   ],
-  count: 2363,
-  hash: '1bktbmn'
+  count: 2265,
+  hash: '1mxa6hm'
 };

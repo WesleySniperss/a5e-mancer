@@ -311,6 +311,7 @@ for (const [kind, rows] of Object.entries(want)) {
   }
 }
 fs.writeFileSync(path.join(P.CACHE, 'origins-report.txt'), report.join('\n'));
+require('./lib/stable.cjs')('a5etools-origins').keepAll(all);   // see lib/stable.cjs
 const types = all.reduce((o, d) => ((o[d.type === 'feature' ? d.system.featureType : d.type] = (o[d.type === 'feature' ? d.system.featureType : d.type] || 0) + 1), o), {});
 console.log(`${all.length} documents ${JSON.stringify(types)} - report in .cache/origins-report.txt`);
 if (dry || only.length) process.exit(0);

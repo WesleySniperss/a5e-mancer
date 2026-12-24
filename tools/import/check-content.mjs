@@ -47,8 +47,9 @@ const obj = CONTENT.filter((d) => d.type === 'object');
 /* A. the documents */
 {
   /* 387 objects and 91 maneuvers until a5e 1.5 shipped six of each itself (siege engines, Martial Artistry, GPG 11) */
-  check('25 spells, 92 psionic powers, 381 objects, 85 maneuvers, 112 feats, 20 backgrounds, 7 destinies',
-    sp.length - psi.length === 25 && psi.length === 92 && obj.length === 381 && man.length === 85 && feats.length === 112 && bgs.length === 20 && dests.length === 7,
+  /* a5e has shipped the 92 psionic powers itself since 1.5.4 */
+  check('25 spells, no psionic powers, 381 objects, 85 maneuvers, 112 feats, 20 backgrounds, 7 destinies',
+    sp.length - psi.length === 25 && psi.length === 0 && obj.length === 381 && man.length === 85 && feats.length === 112 && bgs.length === 20 && dests.length === 7,
     `${sp.length - psi.length}/${psi.length}/${obj.length}/${man.length}/${feats.length}/${bgs.length}/${dests.length}`);
   const { DREAD_KNIGHT } = await import(pathToFileURL(path.join(root, 'data', 'imported', 'dreadKnight.js')).href);
   const ids = [...CONTENT, ...ARCH, ...DREAD_KNIGHT].map((d) => d._id);
@@ -98,18 +99,14 @@ const obj = CONTENT.filter((d) => d.type === 'object');
   check('psionic powers: a discipline a5e knows, the psion\'s list, no components, the psionic school',
     psi.every((d) => d.system.disciplines.every((x) => Object.hasOwn(K.psionicDisciplines, x)) && d.system.classes.join() === 'psion'
       && !d.system.components.vocalized && !d.system.components.seen && !d.system.components.material && d.system.schools.secondary.includes('psionic')));
-  const levels = {}; for (const d of psi) levels[d.system.level] = (levels[d.system.level] || 0) + 1;
-  check('psionic power levels: reflex powers at 0, I-V at 1-5', Object.keys(levels).every((l) => l >= 0 && l <= 5) && levels[0] > 0, JSON.stringify(levels));
   const S = (n) => sp.find((d) => d.name === n);
-  const cc = S('Charm Crowd'), ma = sp.find((d) => d.name === 'Manifest Antimatter');
-  const cca = Object.values(cc.system.actions)[0], maa = Object.values(ma.system.actions)[0];
+  const cc = S('Charm Crowd');
+  const cca = Object.values(cc.system.actions)[0];
   check('Charm Crowd: 7th-level enchantment, V S, an action, medium range, 1 hour, a Wisdom save that negates',
     cc.system.level === 7 && cc.system.schools.primary === 'enchantment' && cc.system.components.vocalized && cc.system.components.seen && !cc.system.components.material
       && cca.activation.type === 'action' && Object.values(cca.ranges)[0].range === 'medium' && cca.duration.unit === 'hour' && Object.values(cca.prompts)[0].ability === 'wis' && Object.values(cca.prompts)[0].onSave === 'Negates');
-  check('Manifest Antimatter: power IV, dynakinetic, a Dexterity save and 10d8 force', ma.system.level === 4 && ma.system.disciplines[0] === 'dynakinetic'
-    && Object.values(maa.prompts)[0]?.ability === 'dex' && Object.values(maa.rolls)[0]?.formula === '10d8' && Object.values(maa.rolls)[0].damageType === 'force');
   const conc = sp.filter((d) => d.system.concentration).length, rit = sp.filter((d) => d.system.ritual).map((d) => d.name).sort();
-  check('concentration and rituals as the pages mark them', conc > 20 && rit.join() === 'Embody Fiendish Spirit,Skeleton Crew,Sleeplessness', `${conc} concentration; rituals ${rit.join(', ')}`);
+  check('concentration and rituals as the pages mark them', conc === 9 && rit.join() === 'Embody Fiendish Spirit,Skeleton Crew,Sleeplessness', `${conc} concentration; rituals ${rit.join(', ')}`);
   const nr = Object.values(S('Nervous Recoil').system.actions)[0];
   check('Nervous Recoil: a reaction, 2d6 psychic, +1d6 a slot level', nr.activation.type === 'reaction' && Object.values(nr.rolls)[0]?.formula === '2d6' && Object.values(nr.rolls)[0].scaling?.formula === '1d6');
 }
@@ -225,12 +222,12 @@ const obj = CONTENT.filter((d) => d.type === 'object');
     created.length === 10 + GENERATED.count - MONSTERS.length - CHALLENGES.length && fetched === GENERATED.files.length, `${created.length} documents, ${fetched} fetches`);
   const order = folders.map((f) => f.name).join(' / ');
   check('a folder per kind, in order, every document in one',
-    order === 'Heritages / Heritage Features / Paragon Gifts / Cultures / Culture Features / Backgrounds / Background Features / Destinies / Destiny Features / Archetypes / Archetype Features / Feats / Combat Maneuvers / Spells / Psionic Powers / Magic Items / Equipment'
+    order === 'Heritages / Heritage Features / Paragon Gifts / Cultures / Culture Features / Backgrounds / Background Features / Destinies / Destiny Features / Archetypes / Archetype Features / Feats / Combat Maneuvers / Spells / Magic Items / Equipment'
     && created.every((d) => d.folder), order);
   const inFolder = (n) => created.filter((d) => d.folder === folders.find((f) => f.name === n)?.id).length;
-  check('the counts per folder', inFolder('Archetypes') === 89 && inFolder('Spells') === 25 && inFolder('Psionic Powers') === 92 && inFolder('Magic Items') === 142 && inFolder('Equipment') === 239
+  check('the counts per folder', inFolder('Archetypes') === 89 && inFolder('Spells') === 25 && inFolder('Psionic Powers') === 0 && inFolder('Magic Items') === 142 && inFolder('Equipment') === 239
       && inFolder('Combat Maneuvers') === 85 && inFolder('Feats') === 112 && inFolder('Backgrounds') === 20 && inFolder('Background Features') === 20 && inFolder('Destinies') === 7 && inFolder('Destiny Features') === 21
-      && inFolder('Heritages') === 20 && inFolder('Cultures') === 33 && inFolder('Heritage Features') + inFolder('Paragon Gifts') + inFolder('Culture Features') === ORIGINS.length - 53,
+      && inFolder('Heritages') === 19 && inFolder('Cultures') === 33 && inFolder('Heritage Features') + inFolder('Paragon Gifts') + inFolder('Culture Features') === ORIGINS.length - 52,
     folders.map((f) => `${f.name} ${inFolder(f.name)}`).join(', '));
 }
 

@@ -21,6 +21,7 @@ export class A5eFixes {
     this.paralyzedAdvantage();
     this.hudPalette();
     this.quantityConsumers();
+    this.packQuantities();
     this.resourceEntriesWatch();
     this.trackersInSystemOnce().catch((err) => AM.log(1, 'Trackers not moved into a5e:', err));
   }
@@ -595,6 +596,31 @@ export class A5eFixes {
     for (const actor of game.actors ?? []) {
       if (actor.items.some(brings)) later(actor);
     }
+  }
+
+  /**
+   * a5e 1.5.4 to 1.5.6: a pack's contents come in ones. An Explorer's Pack holds
+   * ten torches and ten Supply, written as `quantity: 1, quantityOverride: 10`,
+   * and ContainerManager.createOnActor reads `entry.quantity || entry.quantityOverride`:
+   * the 1 always wins (found 2026-12-24, on a character the builder made; the same
+   * from the compendium). The number meant is written into `quantity` on the pack
+   * being created, before a5e unpacks it - an a5e that reads the override first
+   * gets the same answer. Characters made before are left as they are: a torch
+   * used up cannot be told from one never given.
+   */
+  static packQuantities() {
+    if (this.#done.has('packQuantities')) return;
+    this.#done.add('packQuantities');
+    Hooks.on('preCreateItem', (item) => {
+      if (item.type !== 'object' || item.system?.objectType !== 'container') return;
+      if (item.parent?.documentName !== 'Actor') return;
+      const update = {};
+      for (const [key, entry] of Object.entries(item._source?.system?.items ?? {})) {
+        const meant = Number(entry?.quantityOverride) || 0;
+        if (meant > 1 && Number(entry?.quantity ?? 1) <= 1) update[`system.items.${key}.quantity`] = meant;
+      }
+      if (Object.keys(update).length) item.updateSource(update);
+    });
   }
 
   /**

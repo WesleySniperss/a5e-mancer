@@ -381,14 +381,18 @@ async function _diagnose() {
   return content;
 }
 
-/* ── Ready ──────────────────────────────────────────────── */
-Hooks.once('ready', async () => {
+/* ── Shared template parts ──────────────────────────────────
+   Asked for at setup and all at once. They were asked for on ready, one after
+   another, and a sheet opened in the meantime (a slow machine, a client busy
+   loading) failed with "The partial am-note-field could not be found". The
+   sheet waits for AM.partials before it draws. */
+Hooks.once('setup', () => {
   if (!game.settings.get(AM.ID, 'enable')) return;
 
   // The origin tabs share one grant-picker block; it lives in a file rather than
   // being a fourth inline copy, so it has to be compiled and registered by hand.
   const getTpl = foundry.applications?.handlebars?.getTemplate ?? globalThis.getTemplate;
-  for (const [name, file] of [
+  AM.partials = Promise.all([
     ['am-item-grants',   'partial-item-grants.hbs'],
     // The spell browser is used by both level-up branches; the level-up half had
     // no spell section at all before it was pulled out here.
@@ -406,7 +410,7 @@ Hooks.once('ready', async () => {
     // it makes — an editor when unlocked, the text when locked — was written
     // out eight times and all eight had it the wrong way round.
     ['am-note-field',    'sheet/partial-note-field.hbs']
-  ]) {
+  ].map(async ([name, file]) => {
     try {
       Handlebars.registerPartial(name, await getTpl(`modules/a5e-mancer/templates/${file}`));
     } catch (err) {
@@ -414,7 +418,13 @@ Hooks.once('ready', async () => {
       Handlebars.registerPartial(name, '');
       AM.log(1, `Could not register the ${name} partial:`, err);
     }
-  }
+  })).then(() => { AM.partialsReady = true; });
+});
+
+/* ── Ready ──────────────────────────────────────────────── */
+Hooks.once('ready', async () => {
+  if (!game.settings.get(AM.ID, 'enable')) return;
+  await AM.partials;
 
   await DocumentService.loadAndInitializeDocuments();
   const arr = game.settings.get(AM.ID, 'customStandardArray') || StatRoller.getDefaultStandardArray();
@@ -494,7 +504,8 @@ function _injectActorDirButton() {
   btn.title     = game.i18n.localize('am.actortab-button.hint');
   btn.innerHTML = `<i class="fa-solid fa-hat-wizard" style="color:var(--user-color)"></i> ${game.i18n.localize('am.actortab-button.name')}`;
   btn.addEventListener('click', () => {
-    if (AM.app) { AM.app.close(); AM.app = null; }
+    // Open already: brought forward. A second click used to close it, half-made character and all
+    if (AM.app?.rendered) { AM.app.maximize?.(); AM.app.bringToFront?.(); return; }
     AM.app = new A5eMancer();
     AM.app.render(true);
   });

@@ -124,9 +124,9 @@ export class ProseSpells {
   /** Spells linked or italicised: exact, whatever the sentence says around them. */
   static #marked(html, lookup) {
     const found = new Map();
-    for (const m of String(html).matchAll(/@UUID\[Compendium\.[^\]]*?\.(?:Item\.)?([A-Za-z0-9]{16})\]/g)) {
+    for (const m of String(html).matchAll(/@UUID\[Compendium\.[^\]]*?\.(?:Item\.)?([A-Za-z0-9]{16})\](?:\{([^}]*)\})?/g)) {
       const s = lookup.byId.get(m[1]);
-      if (s) found.set(s.id, s);
+      if (s) found.set(s.id, m[2] ? { ...s, said: m[2] } : s);     // the words it stands as, for #joinedByOr
     }
     for (const m of String(html).matchAll(/<(?:em|i)>([^<]{2,60})<\/(?:em|i)>/g)) {
       const s = lookup.byName.get(this.norm(m[1]));
@@ -183,11 +183,15 @@ export class ProseSpells {
 
   static #spellsInSentence(html, lookup) {
     const found = this.#marked(html, lookup);
-    for (const [id, s] of this.#afterVerbs(this.#plain(html), lookup)) found.set(id, s);
+    /* A link says which spell its words mean. Read again by name, Wild Talent's
+       {Telekinesis} - a cantrip-like power - was the 5th level spell as well. */
+    const linked = new Set([...String(html).matchAll(/@UUID\[Compendium\.[^\]]*?\.(?:Item\.)?([A-Za-z0-9]{16})\]\{([^}]*)\}/g)]
+      .filter(m => found.has(m[1])).map(m => this.norm(m[2])));
+    for (const [id, s] of this.#afterVerbs(this.#plain(html), lookup)) if (!linked.has(this.norm(s.name))) found.set(id, s);
     // "the X cantrip" / "the X spell", written anywhere in the sentence
     for (const m of this.#plain(html).matchAll(/\bthe ([A-Za-z][A-Za-z'’\/ -]{1,50}?) (?:cantrips?|spells?|powers?)\b/g)) {
       const s = lookup.byName.get(this.norm(m[1]));
-      if (s) found.set(s.id, s);
+      if (s && !linked.has(this.norm(s.name))) found.set(s.id, s);
     }
     return [...found.values()];
   }
@@ -279,7 +283,7 @@ export class ProseSpells {
   static #joinedByOr(text, spells) {
     if (spells.length < 2) return false;
     const t = this.norm(text);
-    const names = spells.map(s => this.norm(s.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    const names = spells.map(s => this.norm(s.said ?? s.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
     return names.some(a => names.some(b => a !== b
       && new RegExp(`\\b${a},? or (?:the )?${b}\\b`).test(t)));
   }
@@ -467,6 +471,17 @@ export class ProseSpells {
     return cls ? (Number(cls.system?.classLevels) || 1) : charLevel;
   }
 
+  /** The spells a5e's own spell grants on this item give or ask about. */
+  static #ofGrants(doc) {
+    const out = new Set();
+    for (const g of Object.values(doc?.system?.grants ?? {})) {
+      if ((g?.type ?? g?.grantType) !== 'spell') continue;
+      const s = g.config?.spells ?? g.spells ?? {};
+      for (const e of [...(s.base ?? []), ...(s.options ?? [])]) out.add(String(e?.uuid ?? e).split('.').pop());
+    }
+    return out;
+  }
+
   static #sourceOf(doc) {
     return doc?._stats?.compendiumSource || doc?.uuid || doc?.name || '';
   }
@@ -497,6 +512,7 @@ export class ProseSpells {
       if (!doc) continue;
       const html = SiteText.stored(doc);
       const source = this.#sourceOf(doc);
+      const asked = this.#ofGrants(doc);
       const { choices } = this.parse(html, lookup, { classKey: this.classKeyOf(doc), name: doc.name });
       choices.forEach((c, i) => {
         let key, count, options, cantrip = false;
@@ -508,6 +524,8 @@ export class ProseSpells {
         } else if (c.kind === 'pick') {
           if (!isNew || (c.atLevel && c.atLevel > level)) return;
           if (c.options.length <= c.count) return;                   // nothing to choose between
+          // A grant of a5e's asks this very question already: asked twice, it gave two
+          if (c.options.every(o => asked.has(String(o.uuid).split('.').pop()))) return;
           key = `pick::${source}::${i}`;
           count = c.count;
           cantrip = c.cantrip;

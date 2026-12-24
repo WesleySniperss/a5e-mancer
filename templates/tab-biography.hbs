@@ -80,89 +80,45 @@
 
         <div class="form-group">
           <label for="traits">{{localize 'am.app.biography.traits'}}</label>
-          <textarea id="traits" name="traits" class="form-input" rows="3"
+          <textarea id="traits" name="traits" class="form-input" rows="2"
             placeholder="{{localize 'am.app.biography.traits-placeholder'}}"></textarea>
         </div>
 
         <div class="form-group">
           <label for="ideals">{{localize 'am.app.biography.ideals'}}</label>
-          <textarea id="ideals" name="ideals" class="form-input" rows="3"
+          <textarea id="ideals" name="ideals" class="form-input" rows="2"
             placeholder="{{localize 'am.app.biography.ideals-placeholder'}}"></textarea>
         </div>
 
         <div class="form-group">
           <label for="bonds">{{localize 'am.app.biography.bonds'}}</label>
-          <textarea id="bonds" name="bonds" class="form-input" rows="3"
+          <textarea id="bonds" name="bonds" class="form-input" rows="2"
             placeholder="{{localize 'am.app.biography.bonds-placeholder'}}"></textarea>
         </div>
 
         <div class="form-group">
           <label for="flaws">{{localize 'am.app.biography.flaws'}}</label>
-          <textarea id="flaws" name="flaws" class="form-input" rows="3"
+          <textarea id="flaws" name="flaws" class="form-input" rows="2"
             placeholder="{{localize 'am.app.biography.flaws-placeholder'}}"></textarea>
         </div>
       </div>
     </section>
     <hr />
 
-    {{!-- Backstory --}}
+    {{!-- Backstory. No roll: a5e's backgrounds have no backstory table. --}}
     <section aria-labelledby="backstory-heading">
-      <h2 id="backstory-heading">{{localize 'am.app.biography.backstory'}}</h2>
+      <h2 id="backstory-heading"><label for="backstory">{{localize 'am.app.biography.backstory'}}</label></h2>
       <div class="form-group">
-        {{!-- No roll: a5e's backgrounds have no backstory table. The d6 that sat
-              here took the first list or table it found in the background's
-              description - its connections, its equipment - and wrote a line of
-              that in as the backstory. --}}
-        <div class="flex items-center gap-xs mb-xs">
-          <label for="backstory">{{localize 'am.app.biography.backstory'}}</label>
-        </div>
-        <textarea id="backstory" name="backstory" class="form-input am-backstory" rows="6"
+        <textarea id="backstory" name="backstory" class="form-input am-backstory" rows="5"
           placeholder="{{localize 'am.app.biography.backstory-placeholder'}}"></textarea>
       </div>
     </section>
 
-    {{!-- A5e-specific: Connections & Mementos. Shown only when the background's
-          own rollable tables below do not already ask for them — otherwise the
-          same question appeared twice, and only the table half could be rolled. --}}
-    {{#if (or needsConnections needsMementos)}}
+    {{!-- The background's Connections and Mementos: its own tables where it has
+          them, a plain field where it has not. --}}
     <hr />
     <section aria-labelledby="connections-heading">
-      <h2 id="connections-heading">{{localize 'am.app.biography.connections'}}</h2>
-      <p class="am-hint">{{localize 'am.app.biography.connections-hint'}}</p>
-      <div class="grid grid-2-col gap-md">
-        {{#if needsConnections}}
-        <div class="form-group">
-          <label for="connections">{{localize 'am.app.biography.connections-label'}}</label>
-          <textarea id="connections" name="connections" class="form-input" rows="3"
-            placeholder="{{localize 'am.app.biography.connections-placeholder'}}"></textarea>
-        </div>
-        {{/if}}
-        {{#if needsMementos}}
-        <div class="form-group">
-          <label for="mementos">{{localize 'am.app.biography.mementos'}}</label>
-          <textarea id="mementos" name="mementos" class="form-input" rows="3"
-            placeholder="{{localize 'am.app.biography.mementos-placeholder'}}"></textarea>
-        </div>
-        {{/if}}
-      </div>
-    </section>
-    {{/if}}
-
-    {{!-- A5e Destiny rolls --}}
-    <hr />
-    <section aria-labelledby="destiny-rolls-heading">
-      <h2 id="destiny-rolls-heading">
-        <i class="fa-solid fa-star"></i>
-        {{localize 'am.app.biography.destiny-rolls'}}
-        {{#if selectedDestiny.name}}
-          <span class="am-hint am-destiny-name-hint"> — {{selectedDestiny.name}}</span>
-        {{/if}}
-      </h2>
-      <p class="am-hint">{{localize 'am.app.biography.destiny-rolls-hint'}}</p>
-
-      {{!-- Every roll table found in the chosen destiny and background. These are
-            plain HTML tables in the item description, so they are discovered
-            rather than hardcoded — a destiny carries several. --}}
+      <h2 id="connections-heading"><i class="fa-solid fa-scroll"></i> {{localize 'am.app.tab-names.background'}}{{#if selectedBackground}}<span class="am-hint am-destiny-name-hint"> — {{selectedBackground}}</span>{{/if}}</h2>
       {{#if hasLoreTables}}
         <div class="am-lore-header flex items-center justify-between gap-sm">
           <span class="am-hint">{{localize 'am.app.lore.intro'}}</span>
@@ -170,13 +126,12 @@
             <i class="fa-solid fa-dice-d20"></i> {{localize 'am.app.lore.roll-all'}}
           </button>
         </div>
-
-        <div class="am-lore-tables">
-          {{#each loreTables}}
+      {{/if}}
+      <div class="grid grid-2-col gap-md">
+          {{#each backgroundTables}}
             <div class="form-group am-lore-row">
               <div class="flex items-center gap-xs mb-xs">
                 <label for="{{this.inputId}}">{{this.heading}}</label>
-                <span class="am-lore-source am-hint">{{this.sourceLabel}}</span>
                 <button type="button" class="am-roll-btn" data-action="rollLoreTable"
                   data-key="{{this.key}}"
                   data-tooltip="{{localize 'am.app.lore.roll-one'}}">
@@ -189,12 +144,44 @@
                 placeholder="{{localize 'am.app.lore.placeholder'}}">{{this.value}}</textarea>
             </div>
           {{/each}}
+        {{#if needsConnections}}
+        <div class="form-group">
+          <label for="connections">{{localize 'am.app.biography.connections-label'}}</label>
+          <textarea id="connections" name="connections" class="form-input" rows="2"
+            placeholder="{{localize 'am.app.biography.connections-placeholder'}}"></textarea>
         </div>
-      {{else}}
-        <p class="am-hint">
-          <i class="fa-solid fa-circle-info"></i> {{localize 'am.app.lore.none'}}
-        </p>
-      {{/if}}
+        {{/if}}
+        {{#if needsMementos}}
+        <div class="form-group">
+          <label for="mementos">{{localize 'am.app.biography.mementos'}}</label>
+          <textarea id="mementos" name="mementos" class="form-input" rows="2"
+            placeholder="{{localize 'am.app.biography.mementos-placeholder'}}"></textarea>
+        </div>
+        {{/if}}
+      </div>
+    </section>
+
+    <hr />
+    <section aria-labelledby="destiny-rolls-heading">
+      <h2 id="destiny-rolls-heading"><i class="fa-solid fa-star"></i> {{localize 'am.app.tab-names.destiny'}}{{#if selectedDestiny}}<span class="am-hint am-destiny-name-hint"> — {{selectedDestiny}}</span>{{/if}}</h2>
+      <div class="grid grid-2-col gap-md">
+          {{#each destinyTables}}
+            <div class="form-group am-lore-row">
+              <div class="flex items-center gap-xs mb-xs">
+                <label for="{{this.inputId}}">{{this.heading}}</label>
+                <button type="button" class="am-roll-btn" data-action="rollLoreTable"
+                  data-key="{{this.key}}"
+                  data-tooltip="{{localize 'am.app.lore.roll-one'}}">
+                  <i class="fa-solid fa-dice"></i> d{{this.die}}
+                </button>
+              </div>
+              <textarea id="{{this.inputId}}"
+                name="lore[{{this.key}}]" class="form-input am-lore-input" rows="2"
+                data-heading="{{this.heading}}"
+                placeholder="{{localize 'am.app.lore.placeholder'}}">{{this.value}}</textarea>
+            </div>
+          {{/each}}
+      </div>
 
       {{!-- Row 2: narrative fields --}}
       <div class="grid grid-2-col gap-md" style="margin-top:0.75rem">
@@ -209,7 +196,7 @@
             <i class="fa-solid fa-fire fa-xs"></i>
             {{localize 'am.app.biography.destiny-motivation'}}
           </label>
-          <textarea id="destinyMotivation" name="destinyMotivation" class="form-input" rows="4"
+          <textarea id="destinyMotivation" name="destinyMotivation" class="form-input" rows="2"
             placeholder="{{localize 'am.app.biography.destiny-motivation-placeholder'}}"></textarea>
         </div>
         {{/if}}
@@ -220,7 +207,7 @@
             <i class="fa-solid fa-flag-checkered fa-xs"></i>
             {{localize 'am.app.biography.destiny-goals'}}
           </label>
-          <textarea id="destinyGoals" name="destinyGoals" class="form-input" rows="4"
+          <textarea id="destinyGoals" name="destinyGoals" class="form-input" rows="2"
             placeholder="{{localize 'am.app.biography.destiny-goals-placeholder'}}"></textarea>
         </div>
         {{/if}}
@@ -234,7 +221,7 @@
             {{localize 'am.app.biography.destiny-connection'}}
           </label>
           <p class="am-hint" style="margin-bottom:0.3rem">{{localize 'am.app.biography.destiny-connection-hint'}}</p>
-          <textarea id="destinyConnection" name="destinyConnection" class="form-input" rows="4"
+          <textarea id="destinyConnection" name="destinyConnection" class="form-input" rows="2"
             placeholder="{{localize 'am.app.biography.destiny-connection-placeholder'}}"></textarea>
         </div>
         {{/if}}
@@ -247,7 +234,7 @@
             {{localize 'am.app.biography.destiny-fulfillment'}}
           </label>
           <p class="am-hint" style="margin-bottom:0.3rem">{{localize 'am.app.biography.destiny-fulfillment-hint'}}</p>
-          <textarea id="destinyFulfillment" name="destinyFulfillment" class="form-input" rows="4"
+          <textarea id="destinyFulfillment" name="destinyFulfillment" class="form-input" rows="2"
             placeholder="{{localize 'am.app.biography.destiny-fulfillment-placeholder'}}"></textarea>
         </div>
         {{/if}}
@@ -261,7 +248,7 @@
           {{localize 'am.app.biography.destiny-inspiration-feature'}}
         </label>
         <p class="am-hint" style="margin-bottom:0.3rem">{{localize 'am.app.biography.destiny-inspiration-hint'}}</p>
-        <textarea id="destinyInspiration" name="destinyInspiration" class="form-input" rows="3"
+        <textarea id="destinyInspiration" name="destinyInspiration" class="form-input" rows="2"
           placeholder="{{localize 'am.app.biography.destiny-inspiration-placeholder'}}"></textarea>
       </div>
 

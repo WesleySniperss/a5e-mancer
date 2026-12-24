@@ -31,6 +31,16 @@ export class ProficiencyLedger {
     return type;
   }
 
+  /**
+   * Does having the skill already make this grant worth more, not less? Some
+   * give an expertise die then ("if you are already proficient..."), and a5e
+   * writes one when the grant says so.
+   */
+  static upgrades(model) {
+    const c = model?.grant?.config;
+    return !!(c?.upgradeToExpertise || c?.isExpertise) && this.kindOf(model) === 'proficiency:skill';
+  }
+
   /** Everything of one kind the actor already has written to their sheet. */
   static onActor(actor, kind) {
     const have = new Set();
@@ -74,10 +84,10 @@ export class ProficiencyLedger {
    */
   static inBuild(kind, { type: skipType = '', id: skipId = '' } = {}) {
     const have = new Set();
-    for (const t of ['heritage', 'culture', 'background', 'destiny', 'class', 'archetype']) {
+    for (const t of Object.keys(AM.itemGrants ?? {})) {
       const store = AM.itemGrants?.[t];
       if (!store?.absorb) continue;
-      for (const g of [...(store.grants ?? []), ...(store.features ?? [])]) {
+      for (const g of [...(store.grants ?? []), ...(store.features ?? []), ...(store.fixed ?? [])]) {
         if (this.kindOf(g) !== kind) continue;
         for (const k of (g.base ?? [])) have.add(k);
         if (t === skipType && g.id === skipId) continue;
@@ -94,8 +104,30 @@ export class ProficiencyLedger {
   static held(actor, model, { type = '', id = '' } = {}) {
     const kind = this.kindOf(model);
     if (!kind) return new Set();
+    /* Two increases of one ability add up, so nothing another origin raises
+       makes this one a waste. Only the grant's own fixed ability does: base
+       and pick are one set there. */
+    if (kind === 'ability' || this.upgrades(model)) return new Set(model.base ?? []);
     const have = this.inBuild(kind, { type, id });
     for (const k of this.onActor(actor, kind)) have.add(k);
+    return have;
+  }
+
+  /**
+   * What the rest of the build gives of this kind without being asked - fixed
+   * grants only, no picks. A pick of one of these is a pick wasted.
+   */
+  static given(model, { type = '', id = '' } = {}) {
+    const have = new Set();
+    const kind = this.kindOf(model);
+    if (!kind || kind === 'ability' || this.upgrades(model)) return have;
+    for (const [t, store] of Object.entries(AM.itemGrants ?? {})) {
+      if (!store?.absorb) continue;
+      for (const g of [...(store.grants ?? []), ...(store.features ?? []), ...(store.fixed ?? [])]) {
+        if (this.kindOf(g) !== kind || (t === type && g.id === id)) continue;
+        for (const k of (g.base ?? [])) have.add(k);
+      }
+    }
     return have;
   }
 

@@ -1307,7 +1307,8 @@ export class LevelUpDialog extends HandlebarsApplicationMixin(ApplicationV2) {
         const { ProseSpells } = await import('../utils/proseSpells.js');
         const chosen = grants?.absorb ? await ProseSpells.docsFromGrantModels(grants.features, grants.choices) : [];
         await SpellService.collectExpandedLists([...this.actor.items, ...chosen]);
-        return SpellService.loadSpells(filter, spellInfo.maxLevel ?? 1);
+        // Not the rare ones: a5e lets none be chosen "when gaining a level"
+        return SpellService.withoutRare(await SpellService.loadSpells(filter, spellInfo.maxLevel ?? 1));
       };
       load().then(data => {
         if (this._spellsSource !== source) return;   // loaded for a rule no longer shown

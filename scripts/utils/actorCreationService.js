@@ -5,6 +5,9 @@ import { ManeuverService } from './maneuverService.js';
 import { SpellService } from './spellService.js';
 import { GrantAbsorber } from './grantAbsorber.js';
 import { ProseSpells } from './proseSpells.js';
+import { OriginSpells } from './originSpells.js';
+import { BuilderEquipment } from './builderEquipment.js';
+import { BuilderState } from './builderState.js';
 import { TokenVision } from './tokenVision.js';
 import { applyItemIcon } from '../data/a5eIcons.js';
 
@@ -14,12 +17,13 @@ export class ActorCreationService {
     AM.log(3, 'createCharacter called');
     const fd = formData.object;
     const targetUser = this.#resolveTargetUser(fd);
+    let actor = null;
 
     try {
       if (!this.#validateSelections(fd)) return null;
 
       const abilities = this.#extractAbilities(fd);
-      const actor = await this.#createActorDocument(fd, abilities, targetUser);
+      actor = await this.#createActorDocument(fd, abilities, targetUser);
       if (!actor) return null;
 
       // Add all main items (Grants fire automatically)
@@ -33,7 +37,11 @@ export class ActorCreationService {
       await this.#addHeritageGift(actor, fd);
 
       // Apply equipment choices
-      await this.#applyEquipment(actor, fd);
+      await this.#applyEquipment(actor);
+
+      // A skill or tool in place of one that came twice
+      const instead = BuilderState.twiceUpdate(actor);
+      if (Object.keys(instead).length) await actor.update(instead);
 
       // Apply starting wealth
       await this.#applyWealth(actor, fd);
@@ -49,18 +57,21 @@ export class ActorCreationService {
       if (ProseSpells.enabled) {
         try { await ProseSpells.ensure(actor); }
         catch (err) { AM.log(1, 'Spells from features could not be added:', err); }
-        /* And the ones picked on the spell tab. The choices are worked out again
-           from the features the character now has, so a pick left over from a
-           class or gift chosen and then changed is not applied. */
-        try {
-          const lookup = await ProseSpells.lookup();
-          const sources = actor.items.filter(i => ProseSpells.TYPES.has(i.type))
-            .map(doc => ({ doc, isNew: true, level: ProseSpells.levelFor(actor, doc) }));
-          const choices = ProseSpells.owedChoices(sources, lookup);
-          await ProseSpells.applyChoices(actor, AM.creationBonusSpells ?? {}, choices);
-        } catch (err) { AM.log(1, 'Chosen feature spells could not be added:', err); }
-        AM.creationBonusSpells = {};
       }
+      /* And the ones picked on the spell tab. The choices are worked out again
+         from the features the character now has, so a pick left over from a
+         class or gift chosen and then changed is not applied. */
+      try {
+        const choices = [];
+        if (ProseSpells.enabled) {
+          const lookup = await ProseSpells.lookup();
+          choices.push(...ProseSpells.owedChoices(actor.items.filter(i => ProseSpells.TYPES.has(i.type))
+            .map(doc => ({ doc, isNew: true, level: ProseSpells.levelFor(actor, doc) })), lookup));
+        }
+        choices.push(...await OriginSpells.choices(actor.items));
+        await ProseSpells.applyChoices(actor, AM.creationBonusSpells ?? {}, choices);
+      } catch (err) { AM.log(1, 'Chosen feature spells could not be added:', err); }
+      AM.creationBonusSpells = {};
 
       // Apply biography
       await this.#applyBiography(actor, fd);
@@ -92,7 +103,9 @@ export class ActorCreationService {
 
     } catch (err) {
       AM.log(1, 'Character creation error:', err);
-      ui.notifications.error('am.errors.character-creation-failed', { localize: true });
+      // Stopped half-way is said as such: another click would make a second one beside it
+      if (actor) ui.notifications.error(game.i18n.format('am.errors.creation-stopped', { name: actor.name }), { permanent: true });
+      else ui.notifications.error('am.errors.character-creation-failed', { localize: true });
       return null;
     }
   }
@@ -152,11 +165,13 @@ export class ActorCreationService {
       name, type: 'character', img,
       prototypeToken: {
         name,
-        img: fd['token-art'] || img,
+        // The token's picture is its texture's, its sight an object: the old `img` and
+        // `vision` are no fields of a token any more, and a token art chosen was dropped
+        texture: { src: (fd['link-token-art'] === false && fd['token-art']) || img },
         displayName:  parseInt(fd.displayName)  || CONST.TOKEN_DISPLAY_MODES.OWNER,
         displayBars:  parseInt(fd.displayBars)  || CONST.TOKEN_DISPLAY_MODES.OWNER,
-        'bar1.attribute': fd['bar1.attribute'] ?? 'attributes.hp',
-        actorLink: true, vision: true
+        bar1: { attribute: fd['bar1.attribute'] ?? 'attributes.hp' },
+        actorLink: true, sight: { enabled: true }
       },
       system: {
         abilities,
@@ -187,11 +202,18 @@ export class ActorCreationService {
     const actor = await Actor.create(actorData);
     if (!actor) { AM.log(1, 'Actor.create returned null'); return null; }
 
-    if (!game.user.isGM || targetUser.id === game.user.id) {
-      await targetUser.update({ character: actor.id }).catch(() => {});
+    /* A character assigned to a player becomes the one they play, unless they
+       have one already; one a player makes is theirs. A GM's own is nobody's:
+       it used to be the other way round. */
+    const person = {};
+    if (!targetUser.isGM && (targetUser.id === game.user.id || !targetUser.character)) person.character = actor.id;
+    const color = String(fd['player-color'] ?? '');
+    if (color && color.toLowerCase() !== String(targetUser.color?.css ?? '').toLowerCase()) person.color = color;
+    if (fd['player-pronouns'] && fd['player-pronouns'] !== targetUser.pronouns) person.pronouns = fd['player-pronouns'];
+    if (fd['player-avatar'] && fd['player-avatar'] !== targetUser.avatar) person.avatar = fd['player-avatar'];
+    if (Object.keys(person).length) {
+      await targetUser.update(person).catch(err => AM.log(1, 'The player could not be updated:', err));
     }
-    if (fd['player-color'])   await targetUser.update({ color: fd['player-color'] }).catch(() => {});
-    if (fd['player-pronouns']) await targetUser.update({ 'flags.core.pronouns': fd['player-pronouns'] }).catch(() => {});
 
     AM.log(3, 'Actor created:', actor.id);
     return actor;
@@ -240,7 +262,8 @@ export class ActorCreationService {
                                     { charLevel: 1, clsLevel: 1 }, 0, { skip });
 
           if (skip?.size) {
-            await GrantAbsorber.addFeatureItem(actor, mix.giftUuid, store.choices ?? {},
+            // Its own questions are asked in a tree of its own - see DOMManager.chooseMixedGift
+            await GrantAbsorber.addFeatureItem(actor, mix.giftUuid, AM.itemGrants?.mixedGift?.choices ?? {},
                                                { charLevel: 1, clsLevel: 1 }, 'heritage gift');
           }
           // The class needs the non-grant tail a5e's routine ends with
@@ -340,7 +363,7 @@ export class ActorCreationService {
     // Absorbed heritages grant the gift through their feature grant already;
     // a stale hidden field from before the switch must not add it a second time.
     if (AM.itemGrants?.heritage?.absorb) return;
-    const uuid = fd['heritageGiftUuid'];
+    const uuid = fd['heritageGiftUuid'] || AM.SELECTED.heritageGift?.uuid;
     if (!uuid) return;
     try {
       const item = await DocumentService.getItemByUuid(uuid);
@@ -363,81 +386,23 @@ export class ActorCreationService {
 
   /* ── Equipment ──────────────────────────────────────── */
 
-  static async #applyEquipment(actor, fd) {
-    const eqData = AM.equipmentData;
-    if (!eqData) return;
-
+  static async #applyEquipment(actor) {
     const itemsToCreate = [];
-
-    // Helper: resolve chosen option and add its item.
-    //
-    // The quantity has to be carried across the same way the fixed lists below
-    // do it. EquipmentService reads `quantityOverride` off the grant and the
-    // tab renders it — "20× Arrow" — but this only ever created the compendium
-    // item, whose own quantity is 1. The player was shown twenty and given one,
-    // with nothing to suggest the other nineteen had gone missing.
-    const addChoice = async (choices, choiceIndex, key) => {
-      const idx = parseInt(fd[key] ?? '0') || 0;
-      const choice = choices?.[choiceIndex];
-      if (!choice) return;
-      const opt = choice.options[idx];
-      if (!opt) return;
-      if (opt.uuid) {
-        try {
-          const item = await fromUuid(opt.uuid);
-          if (!item) return;
-          const data = item.toObject();
-          if (opt.qty > 1) {
-            data.system = data.system || {};
-            data.system.quantity = opt.qty;
-          }
-          itemsToCreate.push(data);
-        } catch (err) {
-          AM.log(2, `Equipment choice ${opt.uuid} could not be read:`, err);
-        }
+    for (const pick of [...BuilderEquipment.chosen('class'), ...BuilderEquipment.chosen('background')]) {
+      if (!pick.uuid) continue;
+      try {
+        const item = await fromUuid(pick.uuid);
+        if (!item) continue;
+        const data = item.toObject();
+        data._stats = data._stats || {};
+        data._stats.compendiumSource = pick.uuid;
+        data.system = data.system || {};
+        // The number the list shows - "20× Arrow" - not the compendium item's own 1
+        data.system.quantity = pick.qty || 1;
+        itemsToCreate.push(data);
+      } catch (err) {
+        AM.log(2, `Starting equipment ${pick.uuid} could not be read:`, err);
       }
-    };
-
-    // Class fixed equipment
-    for (const fixed of eqData.class?.fixed ?? []) {
-      if (fixed.uuid) {
-        try {
-          const item = await fromUuid(fixed.uuid);
-          if (item) {
-            const data = item.toObject();
-            data.system = data.system || {};
-            data.system.quantity = fixed.qty ?? 1;
-            itemsToCreate.push(data);
-          }
-        } catch {}
-      }
-    }
-
-    // Class choices
-    const classChoices = eqData.class?.choices ?? [];
-    for (let i = 0; i < classChoices.length; i++) {
-      await addChoice(classChoices, i, `classEquipmentChoice[${i}]`);
-    }
-
-    // Background fixed equipment
-    for (const fixed of eqData.background?.fixed ?? []) {
-      if (fixed.uuid) {
-        try {
-          const item = await fromUuid(fixed.uuid);
-          if (item) {
-            const data = item.toObject();
-            data.system = data.system || {};
-            data.system.quantity = fixed.qty ?? 1;
-            itemsToCreate.push(data);
-          }
-        } catch {}
-      }
-    }
-
-    // Background choices
-    const bgChoices = eqData.background?.choices ?? [];
-    for (let i = 0; i < bgChoices.length; i++) {
-      await addChoice(bgChoices, i, `bgEquipmentChoice[${i}]`);
     }
 
     // a5e's class and background carry optional "Starting/Suggested Equipment"
@@ -490,7 +455,8 @@ export class ActorCreationService {
   /* ── Wealth ─────────────────────────────────────────── */
 
   static async #applyWealth(actor, fd) {
-    const gold = parseInt(fd['startingWealth']);
+    // The class's gold less the set bought with it, or what the player wrote
+    const gold = parseInt(fd['startingWealth'] ?? BuilderEquipment.gold);
     if (!gold || gold <= 0) return;
     await EquipmentService.applyWealthToActor(actor, gold);
     AM.log(3, `Applied ${gold} gp starting wealth`);
@@ -507,8 +473,9 @@ export class ActorCreationService {
     const hitNum = parseInt(String(hitDie).replace('d', '')) || 0;
     if (!hitNum) return 0;
 
-    switch (fd.hpMethod || 'max') {
-      case 'roll': return parseInt(fd.hpRollResult) || Math.floor(hitNum / 2) + 1;
+    // Not from a field on the page: it went with the class step whenever its cards were open
+    switch (fd.hpMethod || AM.hpChoice?.method || 'max') {
+      case 'roll': return parseInt(fd.hpRollResult) || AM.hpChoice?.value || Math.floor(hitNum / 2) + 1;
       case 'avg':  return Math.floor(hitNum / 2) + 1;
       case 'max':
       default:     return hitNum;   // A5e grants a full hit die at 1st level
@@ -521,7 +488,7 @@ export class ActorCreationService {
     // Otherwise a5e's grant dialog asks for level-1 HP as part of applying the class.
     if (AM.deferToSystemGrants) return;
 
-    const method = fd.hpMethod || 'max';
+    const method = fd.hpMethod || AM.hpChoice?.method || 'max';
     if (method === 'max') return; // A5e grants full hit die at level 1 by default
 
     const hitDie = AM.SELECTED.class?.hitDie ?? '';
@@ -529,7 +496,7 @@ export class ActorCreationService {
     if (!hitNum) return;
 
     const baseHp = method === 'roll'
-      ? (parseInt(fd.hpRollResult) || Math.floor(hitNum / 2) + 1)
+      ? (parseInt(fd.hpRollResult) || AM.hpChoice?.value || Math.floor(hitNum / 2) + 1)
       : Math.floor(hitNum / 2) + 1; // avg
 
     const conScore = actor.system?.abilities?.con?.value ?? 10;

@@ -1,109 +1,77 @@
-{{!-- Finalize / Review Tab --}}
+{{!-- Review. Drawn from BuilderReview.build each time the step is opened. --}}
 <div class="tab {{tabs.finalize.cssClass}}" data-tab="finalize" data-group="a5e-mancer-tabs"
      role="tabpanel" id="finalize-panel" aria-labelledby="tab-finalize">
   <fieldset>
     <legend>{{localize 'am.app.finalize.tooltip'}}</legend>
+    {{#with review}}
 
-    <p class="am-hint">{{localize 'am.app.finalize.instructions'}}</p>
-
-    {{!-- Portrait + name --}}
-    <div class="review-header flex items-center gap-md mb-md">
-      <div class="character-portrait">
-        <img src="icons/svg/mystery-man.svg" alt="{{localize 'am.app.finalize.portrait-alt'}}" />
-      </div>
+    <div class="review-header">
+      <div class="character-portrait"><img src="{{img}}" alt="{{localize 'am.app.finalize.portrait-alt'}}" /></div>
       <div>
-        <h2 class="character-name-display">—</h2>
-        <div class="character-summary-text am-hint"></div>
+        <h2 class="character-name-display">{{name}}</h2>
+        <div class="character-summary-text am-hint">{{summary}}</div>
       </div>
     </div>
 
     <div class="review-sections">
 
-      {{!-- Basic Info --}}
-      <section class="review-section" aria-labelledby="ri-heading">
-        <h3 id="ri-heading"><i class="fa-solid fa-id-card"></i> {{localize 'am.app.finalize.basic-info'}}</h3>
-        <div class="review-content review-grid">
-          <div class="review-item">
-            <span class="review-label">{{localize 'am.app.tab-names.heritage'}}:</span>
-            <span class="review-value review-heritage">—</span>
-          </div>
-          <div class="review-item">
-            <span class="review-label">{{localize 'am.app.tab-names.heritageGift'}}:</span>
-            <span class="review-value review-heritageGift">—</span>
-          </div>
-          <div class="review-item">
-            <span class="review-label">{{localize 'am.app.tab-names.culture'}}:</span>
-            <span class="review-value review-culture">—</span>
-          </div>
-          <div class="review-item">
-            <span class="review-label">{{localize 'am.app.tab-names.background'}}:</span>
-            <span class="review-value review-background">—</span>
-          </div>
-          <div class="review-item">
-            <span class="review-label">{{localize 'am.app.tab-names.destiny'}}:</span>
-            <span class="review-value review-destiny">—</span>
-          </div>
-          <div class="review-item">
-            <span class="review-label">{{localize 'am.app.tab-names.class'}}:</span>
-            <span class="review-value review-class">—</span>
-          </div>
-          <div class="review-item review-hp-row" style="display:none">
-            <span class="review-label">{{localize 'am.app.class.hp-title'}}:</span>
-            <span class="review-value review-hp">—</span>
-          </div>
+      {{#if count}}
+        <section class="review-section am-review-todo">
+          <h3><i class="fa-solid fa-list-check"></i> {{localize 'am.app.finalize.todo-title'}}</h3>
+          <p class="am-hint">{{localize 'am.app.finalize.todo-hint'}}</p>
+          <ul>
+            {{#each pending}}
+              <li>
+                <button type="button" class="am-todo-step" data-action="goToStep" data-step="{{this.step}}">{{this.label}} <i class="fa-solid fa-chevron-right"></i></button>
+                <span>{{#each this.items}}{{this}}{{#unless @last}} · {{/unless}}{{/each}}</span>
+              </li>
+            {{/each}}
+          </ul>
+        </section>
+      {{else}}
+        <p class="am-review-done"><i class="fa-solid fa-circle-check"></i> {{localize 'am.app.finalize.all-chosen'}}</p>
+      {{/if}}
+
+      <section class="review-section">
+        <h3><i class="fa-solid fa-id-card"></i> {{localize 'am.app.finalize.basic-info'}}</h3>
+        <dl class="review-rows">
+          {{#each origins}}
+            <dt>{{this.label}}</dt>
+            <dd><strong>{{#if this.name}}{{this.name}}{{else}}—{{/if}}</strong>{{#if this.picks}}<div class="am-hint">{{this.picks}}</div>{{/if}}</dd>
+          {{/each}}
+          {{#if hp}}<dt>{{localize 'am.app.class.hp-title'}}</dt><dd>{{hp}}</dd>{{/if}}
+        </dl>
+      </section>
+
+      <section class="review-section">
+        <h3><i class="fa-solid fa-fist-raised"></i> {{localize 'am.app.finalize.abilities'}}</h3>
+        <div class="abilities-grid">
+          {{#each abilities}}
+            <div class="ability-review-item">
+              <span class="abbr">{{this.abbr}}</span>
+              <span class="score">{{this.score}}{{#if this.bonus}} <small class="am-ability-increase-note" data-tooltip="{{this.from}}">({{this.bonus}})</small>{{/if}}</span>
+            </div>
+          {{/each}}
         </div>
       </section>
 
-      {{!-- Ability Scores --}}
-      <section class="review-section" aria-labelledby="ab-heading">
-        <h3 id="ab-heading"><i class="fa-solid fa-fist-raised"></i> {{localize 'am.app.finalize.abilities'}}</h3>
-        <div class="review-content abilities-grid" aria-live="polite">
-          {{!-- Filled by DOMManager.updateAbilitiesSummary() --}}
-        </div>
+      <section class="review-section">
+        <h3><i class="fa-solid fa-shield-halved"></i> {{localize 'am.app.finalize.gear'}}</h3>
+        <dl class="review-rows">
+          {{#if maneuvers}}<dt>{{localize 'am.app.tab-names.maneuvers'}}</dt><dd>{{maneuvers}}</dd>{{/if}}
+          {{#if spells}}<dt>{{localize 'am.app.tab-names.spells'}}</dt><dd>{{spells}}</dd>{{/if}}
+          <dt>{{localize 'am.app.finalize.equipment'}}</dt><dd>{{#if gear}}{{gear}}{{else}}—{{/if}}</dd>
+          <dt>{{localize 'am.app.finalize.wealth'}}</dt><dd>{{gold}} gp</dd>
+        </dl>
       </section>
 
-      {{!-- Biography preview --}}
-      <section class="review-section" aria-labelledby="bio-heading">
-        <h3 id="bio-heading"><i class="fa-solid fa-book-open"></i> {{localize 'am.app.finalize.biography'}}</h3>
-        <div class="review-content bio-preview" aria-live="polite">
-          {{!-- Filled dynamically by DOMManager --}}
-        </div>
-      </section>
-
-      {{!-- Destiny narrative --}}
-      <section class="review-section" aria-labelledby="dest-rolls-heading">
-        <h3 id="dest-rolls-heading"><i class="fa-solid fa-star"></i> {{localize 'am.app.biography.destiny-rolls'}}</h3>
-        <div class="review-content" aria-live="polite">
-          <div class="review-item">
-            <span class="review-label">{{localize 'am.app.biography.destiny-motivation'}}:</span>
-            <span class="review-value review-destinyMotivation am-hint">—</span>
-          </div>
-          <div class="review-item">
-            <span class="review-label">{{localize 'am.app.biography.destiny-goals'}}:</span>
-            <span class="review-value review-destinyGoals am-hint">—</span>
-          </div>
-          <div class="review-item">
-            <span class="review-label">{{localize 'am.app.biography.destiny-connection'}}:</span>
-            <span class="review-value review-destinyConnection am-hint">—</span>
-          </div>
-          <div class="review-item">
-            <span class="review-label">{{localize 'am.app.biography.destiny-fulfillment'}}:</span>
-            <span class="review-value review-destinyFulfillment am-hint">—</span>
-          </div>
-          <div class="review-item">
-            <span class="review-label">{{localize 'am.app.biography.destiny-inspiration-feature'}}:</span>
-            <span class="review-value review-destinyInspiration am-hint">—</span>
-          </div>
-        </div>
-      </section>
-
-      {{!-- A5e reminder --}}
-      <section class="review-section am-grants-notice">
-        <h3><i class="fa-solid fa-bolt"></i> {{localize 'am.app.finalize.grants-title'}}</h3>
-        <p class="am-hint">{{localize 'am.app.finalize.grants-notice'}}</p>
-      </section>
-
+      {{#if story.length}}
+        <section class="review-section">
+          <h3><i class="fa-solid fa-book-open"></i> {{localize 'am.app.finalize.biography'}}</h3>
+          <dl class="review-rows">{{#each story}}<dt>{{this.label}}</dt><dd>{{this.value}}</dd>{{/each}}</dl>
+        </section>
+      {{/if}}
     </div>
+    {{/with}}
   </fieldset>
 </div>
-{{!-- Additional finalize sections injected by JS --}}

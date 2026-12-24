@@ -3,7 +3,6 @@
       so nothing else asks for them. Each choice carries the action of the
       window it is drawn in. Right-click a card for the spell's text. --}}
 {{#if choices.length}}
-  <hr />
   <section class="am-bonus-spells">
     <h3><i class="fa-solid fa-hat-wizard"></i> {{localize 'am.spells.bonus-title'}}</h3>
     <p class="am-hint">{{localize 'am.spells.bonus-hint'}}</p>
@@ -15,10 +14,12 @@
             {{this.chosen}}/{{this.count}}
           </span>
         </div>
+        {{#if this.note}}<p class="am-hint">{{this.note}}</p>{{/if}}
         <div class="am-card-grid am-inline-card-grid" role="list">
           {{#each this.options}}
             <button type="button" role="listitem"
-              class="am-card {{#if this.selected}}am-card-selected{{/if}}"
+              class="am-card {{#if this.selected}}am-card-selected{{/if}} {{#if this.duplicate}}am-card-known{{/if}}"
+              {{#if this.duplicate}}aria-disabled="true" data-tooltip="{{localize 'am.grants.duplicate-hint'}}"{{/if}}
               data-action="{{../action}}"
               data-choice="{{../key}}"
               data-uuid="{{this.uuid}}"

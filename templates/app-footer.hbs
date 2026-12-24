@@ -1,59 +1,49 @@
-{{!-- A5e Mancer Sidebar Footer --}}
+{{!-- A5e Mancer Sidebar Footer. Every button is type="button": none of them submits a form. --}}
 <footer>
   <div class="am-footer-container">
 
-    {{!-- Submit / Create Character (last tab only) --}}
-    {{#if isLastTab}}
-      {{#if canCreateActor}}
-        <button type="submit" data-action="submit" class="am-footer-submit am-sidebar-submit">
-          <i class="fa-solid fa-wand-magic-sparkles"></i>
-          <span>{{localize 'am.app.submit'}}</span>
-        </button>
-      {{/if}}
-    {{/if}}
-
-    {{!-- Prev / Next navigation --}}
     {{#if navigationButtons}}
       <div class="am-sidebar-nav-row">
-        {{#unless isFirstTab}}
-          <button type="button" data-action="previousTab" class="am-nav-prev"
-            data-tooltip='{{previousTabName}}'>
+        {{#if previousStep}}
+          <button type="button" class="am-nav-prev" data-action="goToStep" data-step="{{previousStep}}"
+            data-tooltip="{{previousTabName}}" aria-label="{{localize 'am.app.nav.previous'}}: {{previousTabName}}">
             <i class="fas fa-chevron-left"></i>
           </button>
-        {{/unless}}
-        {{#unless isLastTab}}
-          <button type="button" data-action="nextTab" class="am-nav-next"
-            data-tooltip='{{nextTabName}}'>
-            <i class="fas fa-chevron-right"></i>
+        {{/if}}
+        {{#if nextStep}}
+          <button type="button" class="am-nav-next" data-action="goToStep" data-step="{{nextStep}}"
+            aria-label="{{localize 'am.app.nav.next'}}: {{nextTabName}}">
+            <span>{{nextTabName}}</span> <i class="fas fa-chevron-right"></i>
           </button>
-        {{/unless}}
+        {{/if}}
       </div>
     {{/if}}
 
-    {{!-- Utility actions: icon-only with tooltips --}}
+    {{#if isLastTab}}
+      {{#if canCreateActor}}
+        <button type="button" data-action="createCharacter" class="am-footer-submit am-sidebar-submit">
+          <i class="fa-solid fa-wand-magic-sparkles"></i>
+          <span>{{localize 'am.app.submit'}}</span>
+        </button>
+      {{else}}
+        <p class="am-hint">{{localize 'am.app.cannot-create'}}</p>
+      {{/if}}
+    {{/if}}
+
     <div class="am-sidebar-util-row">
       {{#if randomizeButton}}
-        <button type="button" data-action="randomize" class="am-footer-randomize"
-          data-tooltip='{{localize "am.app.randomize"}}'>
-          <i class="fa-solid fa-shuffle"></i>
+        <button type="button" data-action="randomize" data-tooltip="{{localize 'am.app.randomize-hint'}}">
+          <i class="fa-solid fa-shuffle"></i><span>{{localize 'am.app.short.randomize'}}</span>
         </button>
       {{/if}}
-
-      <button type="submit" data-action="saveOptions" class="am-footer-save"
-        data-tooltip='{{localize "am.app.save-description"}}'>
-        <i class="fa-solid fa-floppy-disk"></i>
+      <button type="button" data-action="saveOptions" data-tooltip="{{localize 'am.app.save-description'}}">
+        <i class="fa-solid fa-floppy-disk"></i><span>{{localize 'am.app.short.save'}}</span>
       </button>
-
-      <button type="button" data-action="resetOptions" class="am-footer-reset"
-        data-tooltip='{{localize "am.app.reset-description"}}'>
-        <i class="fa-solid fa-rotate-left"></i>
+      <button type="button" data-action="resetOptions" data-tooltip="{{localize 'am.app.reset-description'}}">
+        <i class="fa-solid fa-rotate-left"></i><span>{{localize 'am.app.short.reset'}}</span>
       </button>
-
-      {{!-- type MUST be "button": an invalid type is treated as "submit" and would
-            run the creation form handler — Cancel could actually create the actor --}}
-      <button type="button" data-action="nosubmit" class="am-app-footer-cancel"
-        data-tooltip='{{localize "am.app.cancel-description"}}'>
-        <i class="fa-solid fa-xmark"></i>
+      <button type="button" data-action="discard" data-tooltip="{{localize 'am.app.cancel-description'}}">
+        <i class="fa-solid fa-xmark"></i><span>{{localize 'am.app.short.cancel'}}</span>
       </button>
     </div>
 

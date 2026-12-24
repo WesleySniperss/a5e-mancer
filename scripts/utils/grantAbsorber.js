@@ -50,7 +50,10 @@ export class GrantAbsorber {
   static #type(grant) { return grant?.type || grant?.grantType || ''; }
 
   /** Its name, likewise. */
-  static #name(grant) { return grant?.name || grant?.label || ''; }
+  static #name(grant) {
+    const name = grant?.name || grant?.label || '';
+    return /^default asi$/i.test(name) ? '' : name;   // a5e's working title on every background; ours says what it is
+  }
 
   /**
    * The grant types that hand out documents: a5e 1.4's getApplyData returns
@@ -215,6 +218,45 @@ export class GrantAbsorber {
       const base = this.#specOf(grant)?.base ?? [];
       if (!base.length) continue;
       out.push({ id, grant, type: 'ability', label: this.#name(grant) || this.#defaultLabel(grant), base });
+    }
+    return out;
+  }
+
+  /**
+   * Proficiencies and traits given with nothing to choose - Keen Senses'
+   * Perception, a class's armor, Stonestrider's Terran.
+   *
+   * describe() leaves these out too, and nothing else told the builder of them:
+   * the languages of a background still offered Terran to a character whose
+   * archetype gives it, and the pick bought nothing (2026-12-24). One record a
+   * kind, because a 1.4 grant can mix them (a Marshal's armor, weapons and
+   * saving throws are one grant). Of a grant that also asks, only the kinds
+   * other than the choice's: its own base is on its model already.
+   * @returns {{id, grant, type, proficiencyType, traitType, base: string[], baseLabels: string[]}[]}
+   */
+  static describeFixed(doc, lv = {}) {
+    const out = [];
+    for (const [id, grant] of this.#preparedGrants(doc)) {
+      const type = this.#type(grant);
+      if ((type !== 'proficiency' && type !== 'trait') || grant.optional) continue;
+      if (!this.#isSupported(grant, lv, doc?.type, doc)) continue;
+      const spec = this.#specOf(grant);
+      if (!spec?.base?.length) continue;
+      const main = type === 'trait' ? this.#traitType(grant) : (spec.prefix || this.#profType(grant));
+      const asks = this.#needsConfig(grant) && spec.options.length > 0;
+      const kinds = new Map();
+      for (const key of spec.base) {
+        const at = type === 'proficiency' ? String(key).indexOf(':') : -1;
+        const kind = at > 0 ? String(key).slice(0, at) : main;
+        if (asks && kind === main) continue;
+        if (!kinds.has(kind)) kinds.set(kind, { keys: [], labels: [] });
+        kinds.get(kind).keys.push(at > 0 ? String(key).slice(at + 1) : key);
+        kinds.get(kind).labels.push(this.#labelFor(grant, key));
+      }
+      for (const [kind, { keys, labels }] of kinds) {
+        out.push({ id, grant, type, base: keys, baseLabels: labels,
+                   proficiencyType: type === 'proficiency' ? kind : '', traitType: type === 'trait' ? kind : '' });
+      }
     }
     return out;
   }
@@ -492,6 +534,15 @@ export class GrantAbsorber {
     return optionCount > 0 ? 1 : 0;
   }
 
+  /** Every skill or tool there is, as options of a picker. */
+  static proficiencyOptions(kind) {
+    const A5E = CONFIG?.A5E ?? {};
+    const keys = kind === 'skill' ? Object.keys(A5E.skills ?? {})
+      : Object.entries(A5E.tools ?? {}).flatMap(([k, v]) => v && typeof v === 'object' && !v.label ? Object.keys(v) : [k]);
+    return [...new Set(keys)].map(key => ({ key, label: this.#labelFor({ type: 'proficiency', proficiencyType: kind }, `${kind}:${key}`) }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+  }
+
   /** Human label for one option key, from the matching CONFIG.A5E table. */
   static #labelFor(grant, key) {
     const A5E = CONFIG?.A5E ?? {};
@@ -608,7 +659,7 @@ export class GrantAbsorber {
               ? opts : { choices: opts ?? {} };
     const { depth = 0, prefix = '', seen = new Set(), choices = {}, fresh = false } = bag;
 
-    const out = { grants: [], features: [], fixedAbilities: [] };
+    const out = { grants: [], features: [], fixedAbilities: [], fixed: [] };
     if (!doc || depth > this.#MAX_DEPTH) return out;
     await GrantPools.prime(this.#preparedGrants(doc).map(([, g]) => g));
 
@@ -623,6 +674,7 @@ export class GrantAbsorber {
     const tag = (g) => ({ ...g, id: `${prefix}${g.id}`, source: doc.name ?? '', firesNow: firesNow(g) });
     out.grants.push(...this.describe(doc, lv).map(tag));
     out.fixedAbilities.push(...this.describeFixedAbilities(doc, lv).map(tag));
+    out.fixed.push(...this.describeFixed(doc, lv).map(tag));
 
     const features = (await this.describeFeatures(doc, lv)).map(tag);
     out.features.push(...features);
@@ -659,6 +711,7 @@ export class GrantAbsorber {
           out.grants.push(...nested.grants);
           out.features.push(...nested.features);
           out.fixedAbilities.push(...nested.fixedAbilities);
+          out.fixed.push(...nested.fixed);
         } catch (err) {
           AM.log(2, `Could not read nested grants of ${uuid}:`, err);
         }

@@ -9,7 +9,7 @@
 // (Basic)"; "Weapon +1" is "Longsword +1". So an entry also counts as present
 // when every word of its name (less "weapon", "sword", "armor") is a word of
 // one a5e name - for gear only; spells are matched by name.
-const flat = (s) => String(s ?? '').toLowerCase().replace(/&quot;|["“”]/g, '').replace(/[’‘`']/g, '')
+const flat = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/&quot;|["“”]/g, '').replace(/[’‘`']/g, '')
   .replace(/\bduell/g, 'duel').replace(/\bgrey\b/g, 'gray').replace(/\barmour\b/g, 'armor')
   .replace(/[^a-z0-9+ ]/g, ' ').replace(/\s+/g, ' ').trim();
 const STOP = new Set(['of', 'the', 'a', 'an', 'and', 'or', 'to']);

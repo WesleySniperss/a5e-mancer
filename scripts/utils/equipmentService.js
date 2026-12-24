@@ -173,7 +173,7 @@ export class EquipmentService {
 
       const grants = item.system?.grants;
       if (grants) {
-        const result = await this.#parseGrantEquipment(grants, item.name);
+        const result = await this.#parseGrantEquipment(grants, item, sourceType);
         if (result.fixed.length || result.choices.length) return result;
       }
 
@@ -194,9 +194,11 @@ export class EquipmentService {
    * Parse equipment from a5e's grant system.
    * Grants is an object keyed by ID; we look for grantType === "item".
    */
-  static async #parseGrantEquipment(grants, sourceName) {
+  static async #parseGrantEquipment(grants, item, sourceType) {
+    const sourceName = item.name;
     const fixed = [];
     const choices = [];
+    const sentence = sourceType === 'background' ? this.suggestedText(SiteText.stored(item)) : '';
 
     const grantEntries = (grants instanceof Map)
       ? [...grants.values()]
@@ -219,23 +221,25 @@ export class EquipmentService {
         try {
           const doc = await fromUuid(entryUuid);
           const isContainer = doc?.system?.objectType === 'container';
+          if (!doc) continue;
           fixed.push({
-            name:      doc?.name ?? 'Unknown Item',
+            name:      doc.name,
             uuid:      entryUuid,
             img:       equipImg(doc),
+            price:     this.#gp(doc),
             qty,
             isContainer,
             contents:  isContainer ? await this.#getContainerContents(doc) : null
           });
-        } catch {
-          fixed.push({ name: 'Unknown Item', uuid: entryUuid, qty });
+        } catch (err) {
+          AM.log(2, `Starting equipment ${entryUuid} could not be read:`, err);
         }
       }
 
       // Choice items (items.options) — player picks items.total from these
       const options = lists?.options ?? [];
       if (options.length) {
-        const total = lists?.total ?? 1;
+        const total = Number(lists?.total) > 0 ? Number(lists.total) : 1;
         const opts = [];
         for (const entry of options) {
           const entryUuid = entry?.uuid ?? entry;
@@ -244,25 +248,82 @@ export class EquipmentService {
           try {
             const doc = await fromUuid(entryUuid);
             const isContainer = doc?.system?.objectType === 'container';
+            if (!doc) continue;
             opts.push({
-              name:      doc?.name ?? 'Unknown Item',
+              name:      doc.name,
               uuid:      entryUuid,
               img:       equipImg(doc),
+              price:     this.#gp(doc),
               qty,
               isContainer,
               contents:  isContainer ? await this.#getContainerContents(doc) : null
             });
-          } catch {
-            opts.push({ name: 'Unknown Item', uuid: entryUuid, qty });
+          } catch (err) {
+            AM.log(2, `Starting equipment ${entryUuid} could not be read:`, err);
           }
         }
-        if (opts.length) {
-          choices.push({ options: opts, selected: 0, total });
-        }
+        if (!opts.length) continue;
+        if (sourceType === 'background' && this.#givesAll(sentence, opts, total)) fixed.push(...opts);
+        else choices.push({ options: opts, total: Math.min(total, opts.length) });
       }
     }
 
-    return { fixed, choices, raw: '', sourceName };
+    /* a5e's Urchin is given horse barding: its "Common clothes" is linked to
+       "Cloth, Padded Barding". The sentence is right and the link is not. */
+    for (let i = 0; i < fixed.length; i++) {
+      if (!/barding/i.test(fixed[i].name) || /barding/i.test(sentence)) continue;
+      const clothes = await this.#gearNamed(/common clothes/i.test(sentence) ? 'Clothes (Common)' : '');
+      if (clothes) fixed[i] = clothes; else fixed.splice(i--, 1);
+    }
+
+    return { fixed, choices, raw: '', sourceName, sentence };
+  }
+
+  /** An item of a5e's adventuring gear by its exact name, shaped as the lists hold them. */
+  static async #gearNamed(name) {
+    if (!name) return null;
+    const pack = game.packs.get('a5e.a5e-adventuring-gear');
+    const entry = pack?.index?.find?.(e => e.name === name);
+    const doc = entry ? await pack.getDocument(entry._id) : null;
+    return doc ? { name: doc.name, uuid: doc.uuid, img: equipImg(doc), price: this.#gp(doc), qty: 1, isContainer: false, contents: null } : null;
+  }
+
+  /** The background's own words: "Suggested Equipment (Cost 31 gold): Holy symbol, ...". */
+  static suggestedText(html) {
+    const text = String(html ?? '').replace(/<\/(?:p|li|h\d|div)>|<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' ')
+      .replace(/@UUID\[[^\]]*\]\{([^}]*)\}/g, '$1').replace(/&nbsp;/g, ' ').replace(/&rsquo;|&#39;/g, '’').replace(/&ndash;/g, '–').replace(/&amp;/g, '&');
+    const m = /Suggested Equipment[^\n]*/i.exec(text);
+    return m ? m[0].split(/\s(?=Feature:)/)[0].replace(/\s+/g, ' ').trim().slice(0, 400) : '';
+  }
+
+  /**
+   * Is every option of this group given, not one of them chosen?
+   *
+   * a5e's packs write "Common clothes, halberd, uniform" (Guard) and nine more
+   * backgrounds as a choice of one from the list, so a sage was offered ink OR
+   * a pen OR parchment OR clothes. The sentence tells the two apart: a real
+   * choice is joined by "or", next to the things it is between ("a prayer book,
+   * prayer wheel, or prayer beads"). A long list is always a choice - eighteen
+   * sets of artisan's tools stand for "one set of artisan's tools".
+   */
+  static #givesAll(sentence, options, total) {
+    if (total >= options.length) return true;
+    if (options.length > 4 || !sentence) return false;
+    const text = sentence.toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[’']/g, '');
+    if (/\bone set of\b|\bone of\b/.test(text)) return false;
+    const words = options.flatMap(o => o.name.toLowerCase().replace(/[’']/g, '').split(/[^a-z]+/)).filter(w => w.length > 3);
+    for (const m of text.matchAll(/\bor\b/g)) {
+      const near = text.slice(Math.max(0, m.index - 28), m.index + 30);
+      if (words.some(w => near.includes(w))) return false;
+    }
+    return true;
+  }
+
+  /** An item's price in gold. */
+  static #gp(doc) {
+    const price = doc?.system?.price;
+    const value = Number(price?.value ?? price) || 0;
+    return value * ({ cp: 0.01, sp: 0.1, ep: 0.5, gp: 1, pp: 10 }[price?.denomination] ?? 1);
   }
 
   /**
@@ -277,10 +338,13 @@ export class EquipmentService {
     if (sysItems && typeof sysItems === 'object') {
       const entries = Object.values(sysItems);
       if (entries.length) {
-        return entries.map(e => ({
-          name: e.name ?? 'Unknown',
-          qty:  e.quantity ?? e.quantityOverride ?? 1
-        }));
+        // The larger of the two: a5e writes ten torches as quantity 1, quantityOverride 10
+        const list = entries.map(e => {
+          let name = e.name ?? '';
+          if (!name) { try { name = fromUuidSync(e.uuid)?.name ?? ''; } catch { /* gone from its pack */ } }
+          return { name, qty: Math.max(Number(e.quantity) || 1, Number(e.quantityOverride) || 1) };
+        }).filter(e => e.name);
+        if (list.length) return list;
       }
     }
     // Fall back to parsing the description
@@ -298,6 +362,11 @@ export class EquipmentService {
 
     const equipIdx = text.search(/\bequipment\b|\bstarting gear\b|\bstarting equipment\b/i);
     if (equipIdx === -1) return { fixed: [], choices: [], raw: '', sourceName };
+
+    if (sourceType === 'background') {
+      const sentence = this.suggestedText(desc);
+      if (sentence) return { fixed: [], choices: [], raw: sentence, sourceName };
+    }
 
     const raw = text.slice(equipIdx, equipIdx + 800).split(/\b(proficien|skill|tool|feature|background)\b/i)[0];
 
@@ -345,14 +414,28 @@ export class EquipmentService {
   }
 
   /**
+   * A class's starting gold, read. a5e writes it both ways - "125" for the
+   * cleric, "115 gp" for the druid - and the second was rolled as a formula and
+   * came to 0 for seven classes, and was shown as "115 gp gp".
+   * @returns {{amount: number|null, dice: string}}  dice is '' for a plain figure
+   */
+  static readWealth(formula) {
+    const text = String(formula ?? '').replace(/,(?=\d{3})/g, '').replace(/\s*(?:gp|gold(?: pieces?)?|coins?)\b\.?/gi, '').replace(/[×x]/g, '*').trim();
+    if (!text) return { amount: null, dice: '' };
+    if (/^\d+(?:\.\d+)?$/.test(text)) return { amount: Math.floor(Number(text)), dice: '' };
+    return { amount: null, dice: text.replace(/\s/g, '') };
+  }
+
+  /**
    * Roll a starting wealth formula and return gold amount.
    * @param {string} formula
    * @returns {Promise<number>}
    */
   static async rollWealth(formula) {
     try {
-      const normalized = formula.replace(/[×x]/g, '*').replace(/\s/g, '');
-      const roll = new Roll(normalized);
+      const { amount, dice } = this.readWealth(formula);
+      if (!dice) return amount ?? 0;
+      const roll = new Roll(dice);
       await roll.evaluate();
       return Math.floor(roll.total);
     } catch (err) {

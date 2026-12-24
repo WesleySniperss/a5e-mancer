@@ -37,13 +37,20 @@
             <i class="fa-solid fa-swords"></i>
             {{selectedManeuverUuids.length}}/{{maneuverInfo.maneuversKnown}}
           </div>
-          {{#if selectedTraditions.length}}
-            <div class="am-counter-badge am-badge-info">
+          {{#if maneuverInfo.traditions}}
+            <div class="am-counter-badge {{#if (gte selectedTraditions.length maneuverInfo.traditions)}}am-badge-success{{else}}am-badge-pending{{/if}}">
               <i class="fa-solid fa-book"></i>
               {{selectedTraditions.length}}/{{maneuverInfo.traditions}} {{localize 'am.app.maneuvers.traditions-label'}}
             </div>
           {{/if}}
         </div>
+
+        {{#if selectedManeuverNames.length}}
+          <p class="am-chosen-line"><strong>{{localize 'am.app.maneuvers.chosen'}}:</strong> {{#each selectedManeuverNames}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}</p>
+        {{/if}}
+        {{#if chosenTraditionLabels.length}}
+          <p class="am-chosen-line"><strong>{{localize 'am.app.maneuvers.chosen-traditions'}}:</strong> {{#each chosenTraditionLabels}}{{this}}{{#unless @last}}, {{/unless}}{{/each}}</p>
+        {{/if}}
 
         {{#if maneuversLoaded}}
 
@@ -66,6 +73,13 @@
           </div>
 
           {{#if maneuverFilterTradition}}
+            {{!-- A tradition can be learned without a maneuver of it --}}
+            {{#if traditionButton}}
+              <button type="button" class="select-button am-take-tradition" data-action="takeTradition" data-tradition="{{traditionButton.key}}">
+                <i class="fa-solid {{#if traditionButton.known}}fa-rotate-left{{else}}fa-book{{/if}}"></i>
+                {{#if traditionButton.known}}{{localize 'am.app.maneuvers.give-back' name=traditionButton.label}}{{else}}{{localize 'am.app.maneuvers.take' name=traditionButton.label}}{{/if}}
+              </button>
+            {{/if}}
             {{!-- Maneuver cards for selected tradition --}}
             {{#if visibleManeuvers.length}}
               <div class="am-card-grid am-inline-card-grid" data-type="maneuver-inline" role="list">
@@ -105,14 +119,6 @@
         {{else}}
           <p class="am-loading"><i class="fas fa-spinner fa-spin"></i> {{localize 'am.app.loading'}}</p>
         {{/if}}
-
-        {{!-- Hidden inputs for form submission --}}
-        {{#each selectedManeuverUuids}}
-          <input type="hidden" name="maneuverUuids[]" value="{{this}}" />
-        {{/each}}
-        {{#each selectedTraditions}}
-          <input type="hidden" name="maneuverTraditions[]" value="{{this}}" />
-        {{/each}}
 
       {{else}}
 

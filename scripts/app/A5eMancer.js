@@ -1,30 +1,32 @@
 import { AM } from '../am.js';
 import {
   ActorCreationService, CharacterArtPicker, DOMManager,
-  EquipmentService, FormValidation, SavedOptions, StatRoller,
+  EquipmentService, SavedOptions, StatRoller,
   ManeuverService, CLASS_MANEUVER_TABLES, getTraditions, traditionAllowed,
-  traditionLoreHtml, DocumentService
+  traditionLoreHtml
 } from '../utils/index.js';
 import { SpellService, CLASS_SPELL_TABLES } from '../utils/spellService.js';
 import { LoreTableService } from '../utils/loreTableService.js';
 import { ItemDescPanel } from '../utils/itemDescPanel.js';
 import { GrantAbsorber } from '../utils/grantAbsorber.js';
 import { ProficiencyLedger } from '../utils/proficiencyLedger.js';
+import { BuilderState } from '../utils/builderState.js';
+import { BuilderEquipment } from '../utils/builderEquipment.js';
+import { BuilderReview } from '../utils/builderReview.js';
+import { OriginSpells } from '../utils/originSpells.js';
+import { SiteText } from '../utils/siteText.js';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
-
-export const TAB_ORDER = [
-  'start', 'heritage', 'heritageGift', 'culture',
-  'background', 'destiny', 'class', 'abilities',
-  'maneuvers', 'spells', 'equipment', 'biography', 'finalize'
-];
 
 export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static DEFAULT_OPTIONS = {
     id: 'a5e-mancer-app',
     tag: 'form',
-    form: { handler: A5eMancer.formHandler, closeOnSubmit: true, submitOnChange: false },
+    /* The form is never submitted: Enter in the name field used to press the
+       first submit button it found, which was "save and close". Creating and
+       saving are plain buttons with actions of their own. */
+    form: { handler: A5eMancer.formHandler, closeOnSubmit: false, submitOnChange: false },
     actions: {
       adjustScore:            StatRoller.adjustScore.bind(StatRoller),
       rollStat:               A5eMancer.rollStat,
@@ -36,13 +38,16 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
       setCastingAbility:      A5eMancer.setCastingAbility,
       selectArchetype:        A5eMancer.selectArchetype,
       rollWealth:             A5eMancer.rollWealth,
+      clearGold:              A5eMancer.clearGold,
+      pickEquipment:          A5eMancer.pickEquipment,
       selectCharacterArt:     CharacterArtPicker.selectCharacterArt,
       selectTokenArt:         CharacterArtPicker.selectTokenArt,
       selectPlayerAvatar:     CharacterArtPicker.selectPlayerAvatar,
+      createCharacter:        A5eMancer.createCharacter,
+      saveOptions:            A5eMancer.saveOptions,
       resetOptions:           A5eMancer.resetOptions,
-      nosubmit:               A5eMancer.noSubmit,
-      previousTab:            A5eMancer.navigatePrev,
-      nextTab:                A5eMancer.navigateNext,
+      discard:                A5eMancer.discard,
+      goToStep:               A5eMancer.goToStep,
       randomize:              A5eMancer.randomizeAll,
       randomizeCharacterName: A5eMancer.randomizeName,
       randomizeTabContent:    A5eMancer.randomizeTabContent,
@@ -52,6 +57,7 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
       rollAllLoreTables:      A5eMancer.rollAllLoreTables,
       setHpMethod:             A5eMancer.setHpMethod,
       rollHpDie:               A5eMancer.rollHpDie,
+      takeTradition:          A5eMancer.takeTradition,
       filterManeuverTradition: A5eMancer.filterManeuverTradition,
       toggleManeuver:          A5eMancer.toggleManeuver,
       filterSpellLevel:        A5eMancer.filterSpellLevel,
@@ -104,7 +110,20 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
     footer:      { template: 'modules/a5e-mancer/templates/app-footer.hbs', classes: ['am-app-footer'] }
   };
 
-  #isRendering = false;
+  /** BuilderState asks this class for the scores' prices without importing it. */
+  static roller = StatRoller;
+
+  /** Steps opened so far: one never opened is not nagged about yet. */
+  visited = new Set(['start']);
+
+  #creating = false;
+  #discard  = false;
+
+  constructor(...args) {
+    super(...args);
+    // Whatever the window before left behind; the saved draft is put back when this one opens
+    BuilderState.reset();
+  }
 
   get title() { return `${AM.NAME} | ${game.user.name}`; }
 
@@ -153,6 +172,15 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
     });
   }
 
+  /**
+   * One list, by name. The groups are the compendiums they come from, drawn with
+   * no heading: "Zevanchist, Ancestral Guardian, Atlantean" read as no order at all.
+   */
+  static #inOrder(type) {
+    const docs = (AM.documents[type] ?? []).flatMap(g => g.docs ?? []);
+    return docs.length ? [{ docs: docs.sort((a, b) => a.name.localeCompare(b.name)) }] : [];
+  }
+
   async _prepareContext(options) {
     let bonusSpellChoices = [];
     try { bonusSpellChoices = await A5eMancer.#bonusSpellChoices(); }
@@ -160,29 +188,33 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
     try {
       return {
         bonusSpellChoices,
-        heritageDocs:   AM.documents.heritage   || [],
-        cultureDocs:    AM.documents.culture     || [],
-        backgroundDocs: AM.documents.background  || [],
-        destinyDocs:    AM.documents.destiny     || [],
-        classDocs:      AM.documents.class       || [],
+        heritageDocs:   A5eMancer.#inOrder('heritage'),
+        cultureDocs:    A5eMancer.#inOrder('culture'),
+        backgroundDocs: A5eMancer.#inOrder('background'),
+        destinyDocs:    A5eMancer.#inOrder('destiny'),
+        classDocs:      A5eMancer.#inOrder('class'),
         // Every part, never `options.parts`. A partial re-render passes only the
         // parts being redrawn, so building the nav from that list meant any
         // render that touched `tabs` rebuilt it with a single entry and the whole
         // left-hand menu vanished until the window was reopened.
-        tabs:    this._getTabs(Object.keys(this.constructor.PARTS)),
-        players: game.users.map(u => ({ id: u.id, name: u.name, color: u.color.css }))
+        tabs:    this._getTabs()
       };
     } catch (err) {
       AM.log(1, 'Context error:', err);
-      return { heritageDocs:[], cultureDocs:[], backgroundDocs:[], destinyDocs:[], classDocs:[], tabs:{}, players:[] };
+      return { heritageDocs:[], cultureDocs:[], backgroundDocs:[], destinyDocs:[], classDocs:[], tabs:{} };
     }
+  }
+
+  /** A part just drawn is a new page: what was typed into the old one goes back in. */
+  _attachPartListeners(partId, htmlElement, options) {
+    super._attachPartListeners(partId, htmlElement, options);
+    BuilderState.refill(htmlElement);
   }
 
   /* async: Foundry awaits it, and the maneuvers tab reads the archetype */
   async _preparePartContext(partId, context) {
     try {
       if (context.tabs?.[partId]) context.tab = context.tabs[partId];
-      const currentIndex = TAB_ORDER.indexOf(this.tabGroups['a5e-mancer-tabs']);
 
       switch (partId) {
         case 'class': {
@@ -197,10 +229,7 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
             A5eMancer.#addGrantContext(context, 'class');
 
             // The archetype. Classes differ on when it is picked — the cleric's
-            // Divine Domain comes at 1st level, most others later — and the tab
-            // used to state "at level 3" for all of them, in a hardcoded string.
-            // For a cleric that was both wrong and the reason nobody looked for
-            // a picker: the sentence said there was nothing to pick yet.
+            // Divine Domain comes at 1st level, most others later.
             const arch = AM.archetypes ?? { level: 0, options: [], uuid: null };
             context.archetypeLevel = arch.level;
             context.archetypeAtOne = arch.level === 1 && arch.options.length > 0;
@@ -241,21 +270,35 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
           context.selectedItem = A5eMancer.#buildSelectedItem(partId);
           // Grants asked here so a5e's window never opens for this item
           A5eMancer.#addGrantContext(context, partId);
+          if (partId === 'background') {
+            const twice = A5eMancer.#grantContext(context, 'twice');
+            context.twiceGrants = twice?.grants ?? [];
+            context.hasTwice    = !!twice?.has;
+          }
           break;
 
-        case 'start':
+        case 'start': {
+          context.cannotCreate = !(game.user.can('ACTOR_CREATE') || game.user.isGM);
           context.playerCustomizationEnabled = game.settings.get(AM.ID, 'enablePlayerCustomization');
-          context.tokenCustomizationEnabled  = game.settings.get(AM.ID, 'enableTokenCustomization');
           context.isGM = game.user.isGM;
+          const chosen = context.isGM ? (BuilderState.fields.player ?? '') : '';
+          context.players = game.users.filter(u => !u.isGM).map(u => ({ id: u.id, name: u.name, selected: u.id === chosen }));
+          /* The person's own colour, not a red of ours: creating a character
+             used to paint its player red, whoever they were. */
+          const owner = game.users.get(chosen) ?? game.user;
+          context.playerColor    = owner.color?.css ?? '#ffffff';
+          context.playerPronouns = owner.pronouns ?? '';
+          context.playerAvatar   = owner.avatar ?? '';
           break;
+        }
 
         case 'heritageGift':
           // Gifts ARE the heritage's feature grants. Once the Heritage tab asks
           // for those itself, this tab would be the same choice a second time —
           // and picking in both would apply it twice.
-          context.absorbedByHeritage = !!AM.itemGrants?.heritage?.absorb;
-          context.heritageSelected   = !!AM.SELECTED.heritage?.uuid;
-          context.heritageGifts      = context.absorbedByHeritage ? [] : (AM.heritageGifts || []);
+          context.heritageSelected = !!AM.SELECTED.heritage?.uuid;
+          context.heritageGifts    = AM.itemGrants?.heritage?.absorb ? []
+            : (AM.heritageGifts || []).map(g => ({ ...g, checked: g.uuid === AM.SELECTED.heritageGift?.uuid }));
           break;
 
         case 'maneuvers': {
@@ -280,7 +323,14 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
               AM.allManeuversData, context.maneuverInfo.maxDegree,
               AM.maneuverFilter.tradition, context.selectedManeuverUuids
             );
-            context.maneuverFilterTradition = AM.maneuverFilter.tradition ?? '';
+            const open = AM.maneuverFilter.tradition ?? '';
+            context.maneuverFilterTradition = open;
+            const known = context.selectedTraditions.includes(open);
+            const used  = known && context.visibleManeuvers.some(m => m.isSelected);
+            context.traditionButton = open && context.maneuverInfo.traditions && !used
+              && (known || context.selectedTraditions.length < context.maneuverInfo.traditions)
+              ? { key: open, known, label: context.inlineTraditions.find(t => t.key === open)?.label ?? open } : null;
+            context.chosenTraditionLabels = context.selectedTraditions.map(k => context.inlineTraditions.find(t => t.key === k)?.label ?? k);
           }
           break;
         }
@@ -292,45 +342,14 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
           // The quota, computed once for the counter, the picker and the tab check
           context.spellInfo            = A5eMancer.spellQuota(className);
           context.isSpellcaster        = classKey ? (!!CLASS_SPELL_TABLES[classKey] || SpellService._dynamicIsSpellcaster) : false;
-          context.selectedCantripUuids = AM.creationSpells?.cantrips ?? [];
-          context.selectedSpellUuids   = AM.creationSpells?.spells ?? [];
           context.selectedCantripCount = (AM.creationSpells?.cantrips ?? []).length;
           context.selectedSpellCount   = (AM.creationSpells?.spells ?? []).length;
-          context.selectedSpellNames   = AM.creationSpells?.names ?? [];
           context.spellsLoaded         = !!AM.allSpellsData;
-
-          // Spells an origin gives in its text. a5e has no grant type for
-          // spells, so a heritage or culture that grants one says it in prose
-          // and records nothing — the Orc heritage, the Dragonbound, High Elf
-          // and Stoic Orc cultures. Read here so they are actually gained, and
-          // shown even for a character whose class casts nothing.
-          const origin = ['heritage', 'culture', 'background']
-            .map(t => AM.originSpells?.[t]).filter(Boolean);
-          if (origin.length) {
-            context.originSpells = origin.flatMap(o => o.rows.map(r => ({
-              source: o.name,
-              count:  r.count,
-              label:  r.level === 0
-                ? game.i18n.format('am.spells.origin-cantrips', { n: r.count })
-                : game.i18n.format('am.spells.origin-spells', { n: r.count, level: r.level })
-            })));
-            context.hasOriginSpells = true;
-
-            // The allowance has to reach the picker, not just the notice above
-            // it. A cantrip from Dragonbound was announced and then had nowhere
-            // to be chosen: the whole browser sits behind the class's own
-            // spellInfo, so a non-caster saw a promise and no list, and a caster
-            // saw a quota that did not include the extra.
-            // The extras themselves are added in spellQuota, so the click that
-            // enforces the count and this counter cannot disagree.
-            if (context.spellInfo?.fromOriginOnly) context.isSpellcaster = true;
-            context.originOnlySpells = !classKey || !CLASS_SPELL_TABLES[classKey];
-          }
-
           if (context.spellInfo && AM.allSpellsData) {
             const result = A5eMancer.#filterSpells(
               AM.allSpellsData, context.spellInfo, AM.spellFilter,
-              AM.creationSpells?.cantrips ?? [], AM.creationSpells?.spells ?? []
+              AM.creationSpells?.cantrips ?? [], AM.creationSpells?.spells ?? [],
+              A5eMancer.#spellsElsewhere('class')
             );
             context.visibleSpells        = result.spells;
             context.spellLevelPills      = result.levelPills;
@@ -342,9 +361,9 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
         }
 
         case 'equipment':
-          context.classEquipment      = AM.equipmentData?.class      || null;
-          context.backgroundEquipment = AM.equipmentData?.background || null;
-          context.wealthFormula       = AM.equipmentData?.wealthFormula || null;
+          Object.assign(context, BuilderEquipment.context());
+          context.classSelected      = !!AM.SELECTED.class?.uuid;
+          context.backgroundSelected = !!AM.SELECTED.background?.uuid;
           break;
 
         case 'abilities': {
@@ -353,6 +372,13 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
           // For point buy always start at MIN (8) so budget shows 27/27
           const pbScore = method === 'pointBuy' ? AM.ABILITY_SCORES.MIN : AM.ABILITY_SCORES.DEFAULT;
           context.abilities       = StatRoller.buildAbilitiesContext(pbScore);
+          if (method === 'pointBuy') {
+            // Bought already: the step is drawn with them, not back at 8
+            for (const a of context.abilities) {
+              const n = parseInt(BuilderState.fields[`abilities[${a.key}]`], 10);
+              if (StatRoller.POINT_BUY_COSTS[n] !== undefined) a.currentScore = n;
+            }
+          }
           context.standardArray   = StatRoller.getStandardArrayValues();
           context.totalPoints     = StatRoller.getTotalPoints();
           context.pointsSpent     = StatRoller.calculateTotalPointsSpent(
@@ -376,15 +402,14 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
         }
 
         case 'biography': {
-          /* The Size box says "Set by Heritage" and now actually shows it —
-             read off the heritage's own trait grant in DOMManager. Empty until
-             a heritage is chosen, and read-only either way: nothing consumes a
-             typed size at creation, so accepting one would only throw it away. */
-          context.heritageSize = AM.heritageSize ?? '';
+          /* Read off the heritage's own trait grant, and read-only: nothing
+             consumes a typed size at creation, so accepting one would only
+             throw it away. */
+          context.heritageSize = DOMManager.sizeLabel();
 
           // One rollable row per table found in the destiny/background text
           const rows = [];
-          for (const src of ['destiny', 'background']) {
+          for (const src of ['background', 'destiny']) {
             for (const t of (AM.loreTables?.[src] ?? [])) {
               rows.push({
                 key:     t.key,
@@ -396,51 +421,50 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
                 heading: t.heading,
                 die:     t.die,
                 source:  src,
-                sourceLabel: game.i18n.localize(`am.app.tab-names.${src}`),
                 value:   AM.loreRolls?.[t.key] ?? ''
               });
             }
           }
-          context.loreTables    = rows;
-          context.hasLoreTables = rows.length > 0;
+          context.backgroundTables = rows.filter(r => r.source === 'background');
+          context.destinyTables    = rows.filter(r => r.source === 'destiny');
+          context.hasLoreTables    = rows.length > 0;
 
-          // The fixed narrative fields below predate the lore tables. Now that
-          // the tables are actually found — including the ones inside a destiny's
-          // linked features — they ask for the same things twice, and only the
-          // table half can be rolled. Each fixed field is hidden when a real
-          // table covers it.
+          // The fixed narrative fields below predate the lore tables, and ask
+          // for the same things. Each is hidden when a real table covers it.
           const covers = (re, src = null) => rows.some(r =>
             re.test(r.heading) && (!src || r.source === src));
           context.needsConnections        = !covers(/connection/i, 'background');
           context.needsMementos           = !covers(/memento|keepsake|trinket/i);
           context.needsDestinyConnection  = !covers(/connection/i, 'destiny');
           context.needsDestinyFulfillment = !covers(/fulfil/i);
-          // These two had lost their inputs while everything downstream kept
-          // expecting them: the creation service still saved `destinyMotivation`
-          // and `destinyGoals`, the review tab still showed a row for each, and
-          // `system.details.goals` was still written from them — all of it from
-          // fields no template rendered any more, so the rows read "—" for good.
           context.needsDestinyMotivation  = !covers(/motivation|inspiration/i, 'destiny');
           context.needsDestinyGoals       = !covers(/goal/i);
 
           context.alignments = (game.settings.get(AM.ID, 'alignments') || '')
             .split(',').map(s => s.trim()).filter(Boolean);
           context.enableAlignmentFaithInputs = game.settings.get(AM.ID, 'enableAlignmentFaithInputs');
-          context.selectedDestiny = AM.SELECTED.destiny ?? null;
+          context.selectedDestiny    = AM.SELECTED.destiny?.name ?? '';
+          context.selectedBackground = AM.SELECTED.background?.name ?? '';
           break;
         }
 
-        case 'footer':
+        case 'finalize':
+          context.review = await BuilderReview.build();
+          break;
+
+        case 'footer': {
+          const here = this.tabGroups[BuilderState.GROUP];
+          const name = (id) => id ? game.i18n.localize(`am.app.tab-names.${id}`) : '';
           context.navigationButtons = game.settings.get(AM.ID, 'enableNavigationButtons');
           context.randomizeButton   = game.settings.get(AM.ID, 'enableRandomize');
-          context.isFirstTab        = currentIndex === 0;
-          context.isLastTab         = currentIndex === TAB_ORDER.length - 1;
-          context.previousTabName   = currentIndex > 0
-            ? game.i18n.localize(`am.app.tab-names.${TAB_ORDER[currentIndex - 1]}`) : '';
-          context.nextTabName       = currentIndex < TAB_ORDER.length - 1
-            ? game.i18n.localize(`am.app.tab-names.${TAB_ORDER[currentIndex + 1]}`) : '';
-          context.canCreateActor = game.user.can('ACTOR_CREATE') || game.user.isGM;
+          context.previousStep      = BuilderState.neighbour(here, -1);
+          context.nextStep          = BuilderState.neighbour(here, 1);
+          context.previousTabName   = name(context.previousStep);
+          context.nextTabName       = name(context.nextStep);
+          context.isLastTab         = here === 'finalize';
+          context.canCreateActor    = game.user.can('ACTOR_CREATE') || game.user.isGM;
           break;
+        }
       }
     } catch (err) {
       AM.log(1, `Part context error for ${partId}:`, err);
@@ -448,103 +472,146 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
     return context;
   }
 
-  _getTabs(parts) {
-    const group = 'a5e-mancer-tabs';
-    if (!this.tabGroups[group]) this.tabGroups[group] = 'start';
+  static #ICONS = {
+    start:       'fa-solid fa-door-open',
+    heritage:    'fa-solid fa-dna',
+    heritageGift:'fa-solid fa-gem',
+    culture:     'fa-solid fa-city',
+    background:  'fa-solid fa-scroll',
+    destiny:     'fa-solid fa-compass',
+    class:       'fa-solid fa-chess-rook',
+    abilities:   'fa-solid fa-hand-fist',
+    maneuvers:   'fa-solid fa-swords',
+    spells:      'fa-solid fa-wand-magic-sparkles',
+    equipment:   'fa-solid fa-shield-halved',
+    biography:   'fa-solid fa-book-open',
+    finalize:    'fa-solid fa-circle-check'
+  };
 
-    const icons = {
-      start:       'fa-solid fa-door-open',
-      heritage:    'fa-solid fa-dna',
-      heritageGift:'fa-solid fa-gem',
-      culture:     'fa-solid fa-city',
-      background:  'fa-solid fa-scroll',
-      destiny:     'fa-solid fa-compass',
-      class:       'fa-solid fa-chess-rook',
-      abilities:   'fa-solid fa-hand-fist',
-      maneuvers:   'fa-solid fa-swords',
-      spells:      'fa-solid fa-wand-magic-sparkles',
-      equipment:   'fa-solid fa-shield-halved',
-      biography:   'fa-solid fa-book-open',
-      finalize:    'fa-solid fa-circle-check'
-    };
-    const nonTabs = ['header', 'tabs', 'footer'];
-
-    // The gift IS a heritage feature grant. When the Heritage tab asks for those
-    // itself this tab has nothing left to offer, so it goes away rather than
-    // standing empty — and anyone sitting on it gets moved back to Heritage.
-    const giftAbsorbed = !!AM.itemGrants?.heritage?.absorb;
-    if (giftAbsorbed && this.tabGroups[group] === 'heritageGift') {
-      this.tabGroups[group] = 'heritage';
+  _getTabs() {
+    const group = BuilderState.GROUP;
+    const steps = BuilderState.steps();
+    // The gift's step goes when the Heritage step asks for it; whoever stood there is moved back
+    if (!steps.includes(this.tabGroups[group])) {
+      this.tabGroups[group] = this.tabGroups[group] === 'heritageGift' ? 'heritage' : 'start';
     }
-
-    return parts.reduce((acc, id) => {
-      if (nonTabs.includes(id) || !icons[id]) return acc;
-      if (id === 'heritageGift' && giftAbsorbed) return acc;
-      acc[id] = {
-        id, group,
-        label:    game.i18n.localize(`am.app.tab-names.${id}`),
-        cssClass: this.tabGroups[group] === id ? 'active' : '',
-        icon:     icons[id]
-      };
-      return acc;
-    }, {});
+    return Object.fromEntries(steps.map(id => [id, {
+      id, group,
+      label:    game.i18n.localize(`am.app.tab-names.${id}`),
+      cssClass: this.tabGroups[group] === id ? 'active' : '',
+      icon:     A5eMancer.#ICONS[id]
+    }]));
   }
 
   /* ── render lifecycle ─────────────────────────────────── */
 
-  async _onFirstRender(_ctx, _opts) {
+  async _onFirstRender(ctx, opts) {
+    await super._onFirstRender(ctx, opts);
     // Right-click a card to read it — the same panel the maneuver and spell
     // cards use everywhere. Bound once, to the window element, which lives as
     // long as the window: parts re-render inside it, it is never replaced.
-    // It was bound at the end of every _onRender instead, after four awaited
-    // steps, and again inside DOMManager.initialize - each render tore the
-    // binding down and closed any open panel before putting it back, and a
-    // render that stopped short of the end left right-click with nothing.
     this.#detachDescPanel?.();
     this.#detachDescPanel = ItemDescPanel.attach(this.element);
-    await SavedOptions.restoreFormOptions(this.element);
-    DOMManager.updateTabIndicators(this.element);
+
+    // Every field is remembered as it is typed: see BuilderState.fields
+    const remember = (e) => {
+      const el = e.target;
+      if (!el?.name || el.type === 'radio') return;
+      BuilderState.remember(el);
+      if (el.name === 'character-name' || el.name.startsWith('abilities[')) DOMManager.updateTabIndicators(this.element);
+    };
+    this.element.addEventListener('input', remember);
+    this.element.addEventListener('change', remember);
+
+    const draft = SavedOptions.read();
+    if (draft) this.#restoreDraft(draft);
   }
 
-  async _onRender(_ctx, opts) {
-    if (this.#isRendering) return;
-    try {
-      this.#isRendering = true;
-      if (opts.parts?.length === 1 && opts.parts[0] === 'footer') return;
-      await DOMManager.initialize(this.element);
-      await FormValidation.checkMandatoryFields(this.element);
-      DOMManager.updateTabIndicators(this.element);
-      DOMManager.updateReviewTab(this.element);
-      DOMManager.updateProgressBar(this.element);
-    } finally {
-      this.#isRendering = false;
+  async #restoreDraft(draft) {
+    await this.busy('am.app.restoring', async () => {
+      try {
+        await DOMManager.restore(draft);
+        for (const id of draft.visited ?? []) this.visited.add(id);
+        await this.render(false);
+        if (draft.tab && BuilderState.steps().includes(draft.tab)) this.changeTab(draft.tab, BuilderState.GROUP);
+      } catch (err) {
+        AM.log(1, 'The saved draft could not be put back:', err);
+      }
+    });
+  }
+
+  /** Hold the window while something longer runs: no click lands between two halves of it. */
+  async busy(label, work) {
+    const el = this.element;
+    el?.classList.add('am-busy');
+    if (el) el.dataset.busy = game.i18n.localize(label);
+    try { return await work(); }
+    finally {
+      this.element?.classList.remove('am-busy');
+      if (this.element) delete this.element.dataset.busy;
     }
+  }
+
+  async _onRender(ctx, opts) {
+    await super._onRender(ctx, opts);
+    DOMManager.initialize(this.element);
+    // The review is drawn from the choices; one arriving late (a spell list, a restored draft) redraws it
+    const parts = opts.parts ?? [];
+    if (this.tabGroups[BuilderState.GROUP] === 'finalize' && parts.length
+        && !parts.includes('finalize') && parts.some(p => p !== 'footer' && p !== 'tabs')) {
+      this.render(false, { parts: ['finalize'] });
+    }
+    this.#showActiveStep();
+  }
+
+  #showActiveStep() {
+    this.element?.querySelector('.am-app-nav a.item.active')?.scrollIntoView({ block: 'nearest' });
   }
 
   #detachDescPanel = null;
 
-  _onChangeForm(config, event) {
-    super._onChangeForm(config, event);
-    if (event.currentTarget) DOMManager.updateProgressBar(this.element);
-  }
-
-  async _preClose() {
-    await super._preClose();
+  async _preClose(opts) {
+    await super._preClose(opts);
+    // Closed is not thrown away: the draft waits for the next time. Only "Discard" drops it.
+    if (this.#discard) await SavedOptions.clear();
+    else if (BuilderState.touched) await SavedOptions.saveOptions(this.#draft());
     this.#detachDescPanel?.();
     this.#detachDescPanel = null;
     ItemDescPanel.close();
     DOMManager.cleanup();
-    return true;
+  }
+
+  _onClose(opts) {
+    super._onClose(opts);
+    if (AM.app === this) AM.app = null;
+  }
+
+  #draft() {
+    return { ...BuilderState.snapshot(), tab: this.tabGroups[BuilderState.GROUP], visited: [...this.visited] };
   }
 
   changeTab(name, group, opts = {}) {
     super.changeTab(name, group, opts);
-    this.render(false, { parts: ['footer'] });
+    if (group !== BuilderState.GROUP) return;
+    this.visited.add(name);
+    /* Drawn afresh on arrival where another step decides what it shows: the
+       review, the prepared count that follows from Wisdom, the skill another
+       origin has given meanwhile. The cards of an item not chosen yet are left. */
+    const parts = ['footer'];
+    if (BuilderState.ORIGINS.includes(name)) {
+      if (AM.SELECTED[name]?.uuid) { delete AM.SELECTED[name].browsing; parts.push(name); }
+    } else if (!['start', 'abilities', 'heritageGift'].includes(name)) parts.push(name);
+    this.render(false, { parts });
     DOMManager.updateTabIndicators(this.element);
-    if (name === 'finalize') DOMManager.updateReviewTab(this.element);
+    this.#showActiveStep();
   }
 
   /* ── static actions ───────────────────────────────────── */
+
+  static goToStep(_event, btn) {
+    const step = btn?.dataset.step;
+    if (step && BuilderState.steps().includes(step)) AM.app?.changeTab(step, BuilderState.GROUP);
+  }
 
   static async rollStat(_event, btn) {
     const formula = game.settings.get(AM.ID, 'customRollFormula') || '4d6kh3';
@@ -578,16 +645,13 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
       const scores = await StatRoller.rollAllScores(formula);
       if (scores.length < 6) return;              // bad formula — notified already
       AM.rolledPool = scores.sort((a, b) => b - a);
+      DOMManager.clearScores();
       await AM.app?.render(false, { parts: ['abilities'] });
     } finally {
       if (btn) btn.disabled = false;
     }
   }
 
-  /**
-   * Pick or unpick one option of an absorbed grant (background skill, ASI, …).
-   * Enforces the grant's own `total`, which is the number a5e would allow.
-   */
   /** Pick which ability powers the class's spells, when it offers a choice. */
   static async setCastingAbility(_event, btn) {
     const store = AM.itemGrants?.class;
@@ -600,62 +664,13 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
   static async selectArchetype(_event, btn) {
     const arch = AM.archetypes;
     if (!arch || arch.level !== 1) return;
+    for (const c of btn.closest('.am-card-grid')?.querySelectorAll('.am-card') ?? []) c.classList.toggle('am-card-selected', c === btn);
     // Clicking the chosen one again clears it — the same toggle the level-up
     // dialog uses, so a misclick does not need a different gesture to undo.
-    arch.uuid = arch.uuid === btn.dataset.uuid ? null : btn.dataset.uuid;
-
-    /* Load what was chosen so the tab can show it. The cards are a name and a
-       picture, which is not enough to choose between seventeen Divine Domains —
-       and a5e's archetype descriptions list the features the archetype grants,
-       so the text answers both "what is this" and "what does it give me".
-       Cleared along with the selection so a deselect leaves nothing behind. */
-    arch.descriptionHtml = '';
-    AM.itemGrants.archetype = null;
-    if (arch.uuid) {
-      try {
-        arch.descriptionHtml = await DocumentService.getEnrichedDescription(arch.uuid);
-      } catch (err) {
-        AM.log(2, 'Could not read the archetype description:', err);
-      }
-      /* Its grants, taken over for the same reason the class's are: the
-         archetype is created with noGrant, so a5e never opens its window for
-         it — and a choice nobody is asked for is a choice made by default.
-         If any grant on it cannot be listed as options, the store stays empty
-         and the whole archetype goes back to a5e's own routine. */
-      await DOMManager.loadItemGrants('archetype', arch.uuid);
-    }
-    await ManeuverService.refreshCreationArchetype();
-    await A5eMancer.#refreshCreationSpells();
-
+    await DOMManager.chooseArchetype(arch.uuid === btn.dataset.uuid ? null : btn.dataset.uuid);
+    BuilderState.dropRedundant();
     // The spells tab too: the patron's list and the archetype's spell choices live there
-    await AM.app?.render(false, { parts: ['class', 'spells'] });
-  }
-
-  /**
-   * The spell list the builder offers, redone for the features chosen so far.
-   *
-   * A warlock's patron list is chosen on the class tab, after the class's spell
-   * list was loaded, and the builder has no actor for SpellService to read an
-   * expanded list from - so a 1st-level warlock was never offered their
-   * patron's spells. The class's and the archetype's chosen features stand in
-   * for the actor here.
-   */
-  static async #refreshCreationSpells() {
-    const className = AM.SELECTED.class?.name ?? '';
-    if (!className) return;
-    try {
-      const { ProseSpells } = await import('../utils/proseSpells.js');
-      const docs = [];
-      for (const type of ['class', 'archetype']) {
-        const store = AM.itemGrants?.[type];
-        if (store?.absorb) docs.push(...await ProseSpells.docsFromGrantModels(store.features, store.choices));
-      }
-      await SpellService.collectExpandedLists(docs);
-      const spellInfo = SpellService.getClassSpellInfo(className);
-      AM.allSpellsData = await SpellService.loadSpells(className, spellInfo?.maxLevel ?? 1);
-    } catch (err) {
-      AM.log(2, 'The spell list could not be redone for the chosen archetype:', err);
-    }
+    await AM.app?.render(false, { parts: ['class', 'maneuvers', 'spells', 'footer'] });
   }
 
   /** Turn mixed heritage on or off, or change which heritage the gift comes from. */
@@ -666,18 +681,29 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
       mix.enabled = !!mix.sourceUuid;
     } else {
       mix.enabled = !mix.enabled;
-      if (!mix.enabled) { mix.sourceUuid = ''; mix.sourceName = ''; mix.giftUuid = ''; }
+      if (!mix.enabled) { mix.sourceUuid = ''; mix.sourceName = ''; await DOMManager.chooseMixedGift(''); }
+      else {
+        // The gift comes from elsewhere, so the one taken here is put back with all it asked
+        const store = AM.itemGrants?.heritage;
+        for (const f of store?.features ?? []) if (GrantAbsorber.isGiftGrant(f)) delete store.choices[f.id];
+        await DOMManager.refreshItemGrants('heritage');
+      }
     }
     await DOMManager.loadMixedHeritageGifts();
-    await AM.app?.render(false, { parts: ['heritage'] });
+    await AM.app?.render(false, { parts: ['heritage', 'spells'] });
   }
 
   static async selectMixedGift(_event, btn) {
     const mix = AM.mixedHeritage;
-    mix.giftUuid = mix.giftUuid === btn.dataset.uuid ? '' : btn.dataset.uuid;
-    await AM.app?.render(false, { parts: ['heritage'] });
+    await DOMManager.chooseMixedGift(mix.giftUuid === btn.dataset.uuid ? '' : btn.dataset.uuid);
+    BuilderState.dropRedundant();
+    await AM.app?.render(false, { parts: ['heritage', 'spells'] });
   }
 
+  /**
+   * Pick or unpick one option of an absorbed grant (background skill, ASI, …).
+   * Enforces the grant's own `total`, which is the number a5e would allow.
+   */
   static async toggleGrantOption(_event, btn) {
     const type    = btn.dataset.grantSource;
     const grantId = btn.dataset.grantId;
@@ -690,20 +716,22 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
     const model = [...store.grants, ...store.features].find(g => g.id === grantId);
     if (!model) return;
 
-    const picked = [...(store.choices[grantId] ?? [])];
+    let picked = [...(store.choices[grantId] ?? [])];
     const at = picked.indexOf(key);
     if (at >= 0) {
       picked.splice(at, 1);
     } else {
-      if (picked.length >= model.total) {
-        ui.notifications.warn(game.i18n.format('am.grants.limit-reached', { n: model.total, label: model.label }));
-        return;
-      }
       // Refused outright. Taking a proficiency twice gains nothing and costs the
       // option that could have been taken instead — which is the whole reason to
       // stop it rather than merely note it.
       if (ProficiencyLedger.blocks(null, model, key, { type, id: grantId })) {
         ui.notifications.warn(game.i18n.localize('am.grants.duplicate-warn'));
+        return;
+      }
+      // One of one is swapped, as a radio button is; more are counted
+      if (model.total === 1) picked = [];
+      if (picked.length >= model.total) {
+        ui.notifications.warn(game.i18n.format('am.grants.limit-reached', { n: model.total, label: model.label }));
         return;
       }
       picked.push(key);
@@ -712,77 +740,69 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
     // Choosing a gift brings its own contents into the tree, and dropping one
     // takes them out again — so the tree is rebuilt before the tab redraws.
     await DOMManager.refreshItemGrants(type);
+    BuilderState.dropRedundant();
     // A choice on the archetype can bring maneuvers (Eldritch Maneuvers)
     if (type === 'archetype') await ManeuverService.refreshCreationArchetype();
     // ...and spells: a warlock's patron list is a choice on the archetype
-    if (type === 'archetype' || type === 'class') await A5eMancer.#refreshCreationSpells();
-    // The archetype's pickers sit on the class tab; it has no part of its own.
+    if (type === 'archetype' || type === 'class') await DOMManager.loadClassSpells();
+    // The archetype's pickers sit on the class tab, a mixed gift's on the heritage's.
     // The spells tab shows what a choice there owes: the list, and the spell picks.
-    const parts = [type === 'archetype' ? 'class' : type, 'spells'];
+    const parts = [{ archetype: 'class', mixedGift: 'heritage', twice: 'background' }[type] ?? type, 'spells'];
+    if (type === 'archetype') parts.push('maneuvers', 'footer');
     await AM.app?.render(false, { parts });
   }
 
   /** Discard the pool and go back to rolling each ability on its own. */
   static async clearAbilityPool() {
     AM.rolledPool = null;
+    DOMManager.clearScores();
     await AM.app?.render(false, { parts: ['abilities'] });
   }
 
-  static async rollWealth(event) {
-    event.preventDefault();
+  static async rollWealth() {
     const formula = AM.equipmentData?.wealthFormula;
     if (!formula) return;
-    try {
-      const { EquipmentService } = await import('../utils/equipmentService.js');
-      const gold = await EquipmentService.rollWealth(formula);
-      const input = document.getElementById('starting-wealth-amount');
-      if (input) { input.value = gold; input.dispatchEvent(new Event('change', { bubbles: true })); }
-      const display = document.getElementById('wealth-roll-result');
-      if (display) display.textContent = `${gold} gp`;
-    } catch (err) {
-      AM.log(1, 'Wealth roll error:', err);
-    }
+    BuilderEquipment.picks.rolled = await EquipmentService.rollWealth(formula);
+    BuilderEquipment.picks.gold   = null;
+    await AM.app?.render(false, { parts: ['equipment'] });
   }
 
-  static randomizeName(event) {
-    event.preventDefault();
+  /** Back from a figure written by hand to the class's gold less the set. */
+  static async clearGold() {
+    BuilderEquipment.picks.gold = null;
+    await AM.app?.render(false, { parts: ['equipment'] });
+  }
+
+  static async pickEquipment(_event, btn) {
+    const { source, group, idx } = btn.dataset;
+    BuilderEquipment.toggle(source, Number(group), Number(idx));
+    await AM.app?.render(false, { parts: ['equipment'] });
+  }
+
+  static randomizeName() {
+    const input = document.getElementById('character-name');
+    BuilderState.fields['character-name'] = A5eMancer.#aName();
+    if (input) { input.value = BuilderState.fields['character-name']; input.dispatchEvent(new Event('input', { bubbles: true })); }
+  }
+
+  static #aName() {
     const syllables = ['Al','Bran','Cas','Dra','El','Fae','Gil','Hed','Im','Jal',
                        'Kae','Lor','Mar','Niv','Om','Pael','Qin','Ryn','Ser','Thal',
                        'Um','Val','Wyr','Xan','Yav','Zel'];
     const pick = () => syllables[Math.floor(Math.random() * syllables.length)];
-    const name = `${pick()}${pick().toLowerCase()}${pick().toLowerCase()}`;
-    const input = document.getElementById('character-name');
-    if (input) { input.value = name; input.dispatchEvent(new Event('input', { bubbles: true })); }
+    return `${pick()}${pick().toLowerCase()}${pick().toLowerCase()}`;
   }
 
-  static cardSelect(_event, btn) {
-    const type  = btn.dataset.type;
-    const value = btn.dataset.value;
-    const form  = AM.app?.element;
-    if (!form || !type || !value) return;
-
-    // Immediately update card visual state for snappy feedback
-    const grid = btn.closest('.am-card-grid');
-    if (grid) {
-      grid.querySelectorAll('.am-card').forEach(c => c.classList.remove('am-card-selected'));
-      btn.classList.add('am-card-selected');
+  static async cardSelect(_event, btn) {
+    const { type, uuid } = btn.dataset;
+    if (!type || !uuid) return;
+    // At once, before anything is loaded: the click is answered
+    for (const c of btn.closest('.am-card-grid')?.querySelectorAll('.am-card') ?? []) {
+      c.classList.toggle('am-card-selected', c === btn);
+      c.classList.toggle('am-card-loading', c === btn);
     }
-
-    // Sync the hidden select — this triggers DOMManager's full change pipeline
-    // (description load, side-effects for heritage/class/background, tab indicators, review tab)
-    const select = form.querySelector(`#${type}-dropdown`);
-    if (select) {
-      select.value = value;
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-      // DOMManager#onDropdownChange runs synchronously up to its first await and overwrites
-      // AM.SELECTED[type] — we add name + img back after the dispatch returns.
-      const sel = AM.SELECTED[type];
-      if (sel) {
-        sel.name = btn.dataset.name ?? '';
-        sel.img  = btn.querySelector('img')?.src ?? '';
-        delete sel.browsing;
-      }
-    }
+    await DOMManager.select(type, uuid);
+    btn.classList.remove('am-card-loading');
   }
 
   static clearCardSelection(_event, btn) {
@@ -829,7 +849,7 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
           duplicate: !picked.includes(o.key) && held.has(o.key)
         })),
         chosen:    picked.length,
-        complete:  picked.length >= g.total
+        complete:  BuilderState.owed(type, g, store.choices) === 0
       };
     };
 
@@ -837,9 +857,12 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
     // report. Without this the heading and its hint could stand over nothing at
     // all, which reads as a section that failed to load.
     const shows = (g) => g.options.length > 0 || g.baseLabels.length > 0;
+    // The questions first: what is given anyway needs no answer
+    const asksFirst = (a, b) => (b.options.length > 0) - (a.options.length > 0);
 
-    const grants   = store.grants.map(withState).filter(shows);
-    const features = store.features.map(withState).filter(shows);
+    const elsewhere = type === 'class' ? BuilderState.traditionGrant()?.id : null;   // the Maneuvers step asks for these
+    const grants   = store.grants.filter(g => g.id !== elsewhere).map(withState).filter(shows).sort(asksFirst);
+    const features = store.features.map(withState).filter(shows).sort(asksFirst);
     return { grants, features, has: grants.length > 0 || features.length > 0 };
   }
 
@@ -858,15 +881,12 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
     const mix = AM.mixedHeritage;
     context.mixedAvailable = true;
     context.mixedEnabled   = !!mix.enabled;
-    context.mixedSourceUuid = mix.sourceUuid ?? '';
     context.mixedSourceName = mix.sourceName ?? '';
-    context.mixedGiftUuid   = mix.giftUuid ?? '';
     context.mixedOptions    = (mix.options ?? []).map(o => ({
       ...o, selected: o.key === mix.giftUuid
     }));
     // Every heritage but the one already chosen
-    context.mixedHeritages = (AM.documents.heritage ?? [])
-      .flatMap(g => g.docs ?? [])
+    context.mixedHeritages = (A5eMancer.#inOrder('heritage')[0]?.docs ?? [])
       .filter(d => d.uuid !== AM.SELECTED.heritage?.uuid)
       .map(d => ({ uuid: d.uuid, name: d.name, selected: d.uuid === mix.sourceUuid }));
 
@@ -874,40 +894,43 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
     if (mix.enabled) {
       context.bgFeatures = context.bgFeatures.filter(f => !GrantAbsorber.isGiftGrant(f));
       context.hasBgGrants = context.bgGrants.length > 0 || context.bgFeatures.length > 0;
+      // ...and what the other gift asks in its turn, which nothing used to ask
+      const block = A5eMancer.#grantContext(context, 'mixedGift');
+      context.mixedGrants    = block?.grants   ?? [];
+      context.mixedFeatures  = block?.features ?? [];
+      context.hasMixedGrants = !!block?.has;
     }
   }
 
   static #buildSelectedItem(type) {
     const sel = AM.SELECTED[type];
-    if (!sel?.uuid || sel.browsing) return null;
+    if (!sel?.uuid || sel.browsing || sel.descriptionHtml === undefined) return null;
     return { name: sel.name ?? '', img: sel.img ?? '', descriptionHtml: sel.descriptionHtml ?? '' };
   }
 
+  /* ── at random ────────────────────────────────────────── */
+
+  static #any(list) { return list[Math.floor(Math.random() * list.length)]; }
+
   static async randomizeTabContent(_event, btn) {
     const forTab = btn.dataset.for;
-    const app = AM.app;
-    if (!app || !forTab) return;
-    const form = app.element;
-    if (!form) return;
-
+    if (!AM.app || !forTab) return;
     if (forTab === 'abilities') {
-      await A5eMancer.#randomizeAbilities(form);
+      await A5eMancer.#randomizeAbilities();
+      await AM.app.render(false, { parts: ['abilities'] });
     } else if (forTab === 'heritageGift') {
-      const radios = form.querySelectorAll('.am-gift-option');
-      if (radios.length > 0) {
-        const pick = radios[Math.floor(Math.random() * radios.length)];
-        pick.checked = true;
-        pick.dispatchEvent(new Event('change', { bubbles: true }));
-      }
+      const gift = A5eMancer.#any(AM.heritageGifts ?? []);
+      if (gift) AM.SELECTED.heritageGift = { uuid: gift.uuid, name: gift.name };
+      await AM.app.render(false, { parts: ['heritageGift'] });
     } else {
-      // Dropdown tabs: heritage, culture, background, destiny, class
-      const dd = form.querySelector(`#${forTab}-dropdown`);
-      if (dd && dd.options.length > 1) {
-        const idx = 1 + Math.floor(Math.random() * (dd.options.length - 1));
-        dd.selectedIndex = idx;
-        dd.dispatchEvent(new Event('change', { bubbles: true }));
-      }
+      const uuid = A5eMancer.#randomItem(forTab);
+      if (uuid) await DOMManager.select(forTab, uuid);
     }
+  }
+
+  static #randomItem(type) {
+    const docs = (AM.documents?.[type] ?? []).flatMap(g => g.docs ?? []);
+    return A5eMancer.#any(docs)?.uuid ?? null;
   }
 
   /** Find a discovered lore table by its `<source>.<index>` key. */
@@ -936,82 +959,124 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
 
     const text = LoreTableService.roll(table);
     AM.loreRolls[key] = text;
+    BuilderState.fields[`lore[${key}]`] = text;
 
     // Write straight into the field so the value survives without a re-render.
     // The id is built from the whole key — `replace` without /g left a dot in
     // any key with more than one, which matched nothing.
     const input = document.getElementById(`lore-${key.replace(/\./g, '-')}`);
-    if (input) {
-      input.value = text;
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-    }
+    if (input) input.value = text;
   }
 
-  /** Roll every table at once — the usual way to fill a character's lore. */
+  /** Roll every table still empty - or, when none is, every one again. */
   static rollAllLoreTables() {
-    for (const list of Object.values(AM.loreTables ?? {})) {
-      for (const table of (list ?? [])) {
-        A5eMancer.rollLoreTable(null, { dataset: { key: table.key } });
-      }
+    const tables = Object.values(AM.loreTables ?? {}).flat().filter(Boolean);
+    const empty = tables.filter(t => !String(BuilderState.fields[`lore[${t.key}]`] ?? '').trim());
+    for (const table of (empty.length ? empty : tables)) {
+      A5eMancer.rollLoreTable(null, { dataset: { key: table.key } });
     }
   }
 
-  static async randomizeAll(event) {
-    event.preventDefault();
+  /**
+   * Fill in at random whatever is not chosen yet; on a finished character, all
+   * of it anew, once that is confirmed.
+   *
+   * It used to pick the five items a third of a second apart, whether or not
+   * the last had loaded, and left every choice on them open: skills, gift,
+   * archetype. Each step is waited for now, and the picks are made as well.
+   */
+  static async randomizeAll() {
     const app = AM.app;
-    if (!app) return;
-    const form = app.element;
-    if (!form) return;
-
-    // 1. Randomize the character name
-    A5eMancer.randomizeName(event);
-
-    // 2. Randomly select each item dropdown; wait longer so async handlers
-    //    (compendium fetches, partial re-renders) can finish before moving on
-    const dropdownIds = ['heritage-dropdown', 'culture-dropdown', 'background-dropdown',
-                         'destiny-dropdown', 'class-dropdown'];
-    for (const id of dropdownIds) {
-      const dd = form.querySelector(`#${id}`);
-      if (!dd || dd.options.length <= 1) continue;
-      const idx = 1 + Math.floor(Math.random() * (dd.options.length - 1));
-      dd.selectedIndex = idx;
-      dd.dispatchEvent(new Event('change', { bubbles: true }));
-      await new Promise(r => setTimeout(r, 350));
+    if (!app || app.#creating) return;
+    if (!BuilderState.pending().length) {
+      const again = await A5eMancer.#confirm('am.app.randomize', 'am.app.randomize-again');
+      if (!again) return;
+      const name = BuilderState.fields['character-name'];
+      BuilderState.reset();
+      if (name) BuilderState.fields['character-name'] = name;
     }
 
-    // 3. Pick a random heritage gift (gifts are loaded after heritage selection)
-    //    Give the heritageGift re-render extra time then grab fresh radio buttons
-    await new Promise(r => setTimeout(r, 500));
-    const giftRadios = app.element.querySelectorAll('.am-gift-option');
-    if (giftRadios.length > 0) {
-      const pick = giftRadios[Math.floor(Math.random() * giftRadios.length)];
-      pick.checked = true;
-      pick.dispatchEvent(new Event('change', { bubbles: true }));
+    await app.busy('am.app.randomizing', async () => {
+      if (!String(BuilderState.fields['character-name'] ?? '').trim()) BuilderState.fields['character-name'] = A5eMancer.#aName();
+
+      await Promise.all(BuilderState.ORIGINS.map(async (type) => {
+        if (AM.SELECTED[type]?.uuid) return;
+        const uuid = A5eMancer.#randomItem(type);
+        if (uuid) await DOMManager.select(type, uuid, { quiet: true });
+      }));
+
+      if (AM.archetypes.level === 1 && AM.archetypes.options.length && !AM.archetypes.uuid) {
+        await DOMManager.chooseArchetype(A5eMancer.#any(AM.archetypes.options).uuid);
+      }
+      if (AM.heritageGifts.length && !AM.SELECTED.heritageGift?.uuid) {
+        const gift = A5eMancer.#any(AM.heritageGifts);
+        AM.SELECTED.heritageGift = { uuid: gift.uuid, name: gift.name };
+      }
+      const mix = AM.mixedHeritage;
+      if (mix.enabled && !mix.giftUuid && mix.options?.length) await DOMManager.chooseMixedGift(A5eMancer.#any(mix.options).key);
+
+      // One source after another: each pick narrows what the next may take
+      for (const type of ['heritage', 'mixedGift', 'culture', 'background', 'destiny', 'class', 'archetype']) await A5eMancer.#randomizeGrants(type);
+      BuilderState.dropRedundant();
+      await A5eMancer.#randomizeGrants('twice');
+      await ManeuverService.refreshCreationArchetype();
+
+      if (Object.values(BuilderState.scores()).some(v => v === null) || BuilderState.pointsLeft() > 0) await A5eMancer.#randomizeAbilities();
+
+      await DOMManager.loadClassSpells();
+      await A5eMancer.#bonusSpellChoices();
+      for (const c of AM.builderSpellChoices) {
+        const list = AM.creationBonusSpells[c.key] ??= [];
+        const taken = A5eMancer.#spellsElsewhere(c.key);
+        for (const o of A5eMancer.#shuffle([...c.options])) {
+          if (list.length >= c.count) break;
+          if (!list.includes(o.uuid) && !taken.has(o.name.toLowerCase())) { list.push(o.uuid); taken.add(o.name.toLowerCase()); }
+        }
+      }
+      await A5eMancer.#randomizeManeuvers();
+      A5eMancer.#randomizeSpells();
+
+      const gear = BuilderEquipment.picks;
+      for (const source of ['class', 'background']) {
+        (AM.equipmentData?.[source]?.choices ?? []).forEach((g, i) => {
+          const list = gear[source][i] ??= [];
+          if (list.includes(BuilderEquipment.GOLD_ONLY)) return;
+          for (const idx of A5eMancer.#shuffle(g.options.map((_, n) => n))) {
+            if (list.length >= g.total) break;
+            if (!list.includes(idx)) list.push(idx);
+          }
+        });
+      }
+      if (EquipmentService.readWealth(AM.equipmentData?.wealthFormula).dice && gear.rolled === null) {
+        gear.rolled = await EquipmentService.rollWealth(AM.equipmentData.wealthFormula);
+      }
+      const tables = Object.values(AM.loreTables ?? {}).flat().filter(Boolean);
+      if (tables.some(t => !String(BuilderState.fields[`lore[${t.key}]`] ?? '').trim())) A5eMancer.rollAllLoreTables();
+
+      await app.render(false);
+    });
+  }
+
+  /** The open choices of one source. A pick can open others, so it is asked again until none is. */
+  static async #randomizeGrants(type) {
+    const store = AM.itemGrants?.[type];
+    if (!store?.absorb) return;
+    for (let round = 0; round < 6; round++) {
+      let changed = false;
+      for (const g of [...store.grants, ...store.features]) {
+        if (type === 'heritage' && AM.mixedHeritage?.enabled && GrantAbsorber.isGiftGrant(g)) continue;
+        if (type === 'class' && g.id === BuilderState.traditionGrant()?.id) continue;
+        const n = BuilderState.owed(type, g, store.choices);
+        if (!n) continue;
+        const picked = store.choices[g.id] ?? [];
+        const held = ProficiencyLedger.held(null, g, { type, id: g.id });
+        const open = g.options.map(o => o.key).filter(k => !picked.includes(k) && !held.has(k));
+        store.choices[g.id] = [...picked, ...A5eMancer.#shuffle(open).slice(0, n)];
+        changed = true;
+      }
+      if (!changed) return;
+      await DOMManager.refreshItemGrants(type);
     }
-
-    // 4. Randomize ability scores based on the active method
-    await A5eMancer.#randomizeAbilities(app.element);
-
-    /* 5. Roll every lore table the destiny/background offers. The fixed d6
-       beside the backstory went: it read the first list in the background's
-       description, whatever that was, and wrote a line of it in as the
-       backstory. */
-    A5eMancer.rollAllLoreTables();
-
-    // 6. Equipment: roll starting wealth + pick a random option in each choice group
-    //    (the option buttons are wired by DOMManager click listeners, not data-action)
-    form.querySelector('[data-action="rollWealth"]')?.click();
-    for (const group of form.querySelectorAll('.am-equipment-choice-group')) {
-      const opts = [...group.querySelectorAll('.am-equipment-option-btn')];
-      if (opts.length) opts[Math.floor(Math.random() * opts.length)].click();
-    }
-
-    // 7. Random class maneuvers + spells (respecting quotas). Re-render ONLY those
-    //    parts — a full render would wipe the name/ability/narrative/wealth values
-    //    we just set directly in the DOM (they live in inputs, not the render context).
-    await A5eMancer.#randomizeManeuvers();
-    await A5eMancer.#randomizeSpells();
-    await app.render(false, { parts: ['maneuvers', 'spells'] });
   }
 
   /** Fisher–Yates shuffle (in place); returns the array. */
@@ -1027,7 +1092,8 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
   static async #randomizeManeuvers() {
     const className = A5eMancer.#getSelectedClassName();
     const info = className ? ManeuverService.creationInfo(className) : null;
-    if (!info) return;
+    const have = AM.creationManeuvers ?? { uuids: [], traditions: [], names: [] };
+    if (!info || (have.uuids.length >= info.maneuversKnown && have.traditions.length >= (info.traditions ?? 0))) return;
 
     if (!AM.allManeuversData) {
       try { AM.allManeuversData = await ManeuverService.loadAllManeuvers(); } catch { return; }
@@ -1046,83 +1112,59 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
     tradKeys = tradKeys.filter(k => traditionAllowed(k, info.allowedTraditions));
     if (!tradKeys.length) return;
 
-    const chosenTraditions = A5eMancer.#shuffle(tradKeys).slice(0, info.traditions);
+    // What was chosen by hand stays; chance fills the rest
+    const chosenTraditions = [...have.traditions, ...A5eMancer.#shuffle(tradKeys).filter(k => !have.traditions.includes(k))]
+      .slice(0, Math.max(have.traditions.length, info.traditions ?? 0));
     const pool = [];
     for (const t of chosenTraditions) {
-      for (const [deg, arr] of data.get(t)) {
+      for (const [deg, arr] of data.get(t) ?? []) {
         if (deg <= info.maxDegree) pool.push(...arr.map(m => ({ uuid: m.uuid, name: m.name, tradition: t })));
       }
     }
-    const picks = A5eMancer.#shuffle(pool).slice(0, info.maneuversKnown);
+    // A maneuver taught by two traditions is one maneuver
+    const picks = [...new Map(A5eMancer.#shuffle(pool).map(p => [p.name, p])).values()]
+      .filter(p => !have.names.includes(p.name)).slice(0, Math.max(0, info.maneuversKnown - have.uuids.length));
     AM.creationManeuvers = {
-      uuids:      picks.map(p => p.uuid),
-      traditions: [...new Set(picks.map(p => p.tradition))],
-      names:      picks.map(p => p.name).sort()
+      uuids:      [...have.uuids, ...picks.map(p => p.uuid)],
+      traditions: chosenTraditions, taken: chosenTraditions,
+      names:      [...have.names, ...picks.map(p => p.name)].sort()
     };
+    BuilderState.syncTraditions();
   }
+
+  /* ── spells ───────────────────────────────────────────── */
 
   /**
    * What the spell tab may hold, for the class chosen and the character as built
    * so far. One answer for the counter, the click that enforces it, the
-   * randomiser and the tab check - they used to compute it separately, and the
-   * counter added origin spells the click did not.
+   * randomiser and the tab check.
    *
    *   - the class's own numbers at 1st level
    *   - a caster who prepares from the whole list (cleric, druid, herald, witch)
    *     is capped at what they can prepare: the ability modifier + level, from
    *     the score on the abilities tab plus the ability increases already
-   *     chosen on the origin tabs. It was open-ended, so any number could be
-   *     taken. When the score cannot be read the cap is left off rather than
-   *     guessed low.
-   *   - spells an origin grants in its text, on top
+   *     chosen on the origin tabs. When the score cannot be read the cap is
+   *     left off rather than guessed low.
+   *
+   * What an origin lets the character choose is not in it: that is a choice of
+   * its own, from its own list - see originSpells.js.
    */
   static spellQuota(className) {
-    const classKey = String(className ?? '').toLowerCase();
-    let info = classKey ? SpellService.getClassSpellInfo(className) : null;
-
-    if (info && (info.spellsKnown ?? 0) < 0) {
-      const cap = SpellService.preparedCountFor(className, 1, (ability) => A5eMancer.#projectedScore(ability));
-      if (cap !== null) info = { ...info, spellsKnown: cap, preparedCap: true };
-    } else if (info?.type === 'prepared') {
+    const info = className ? SpellService.getClassSpellInfo(className) : null;
+    if (!info) return null;
+    const cap = () => SpellService.preparedCountFor(className, 1, (ability) => A5eMancer.#projectedScore(ability));
+    if ((info.spellsKnown ?? 0) < 0) {
+      const n = cap();
+      return n === null ? info : { ...info, spellsKnown: n, preparedCap: true };
+    }
+    if (info.type === 'prepared') {
       /* A wizard picks six for the spellbook and prepares fewer of them:
          Intelligence modifier + level. Only the six were shown, so how many
          of them would be prepared was nowhere on the page. */
-      const cap = SpellService.preparedCountFor(className, 1, (ability) => A5eMancer.#projectedScore(ability));
-      if (cap !== null) info = { ...info, preparedOfBook: Math.min(cap, info.spellsKnown) };
+      const n = cap();
+      if (n !== null) return { ...info, preparedOfBook: Math.min(n, info.spellsKnown) };
     }
-
-    const origin = ['heritage', 'culture', 'background']
-      .map(t => AM.originSpells?.[t]).filter(Boolean);
-    if (!origin.length) return info;
-
-    const extraCantrips = origin.reduce((n, o) =>
-      n + o.rows.filter(r => r.level === 0).reduce((m, r) => m + r.count, 0), 0);
-    const extraSpells = origin.reduce((n, o) =>
-      n + o.rows.filter(r => r.level > 0).reduce((m, r) => m + r.count, 0), 0);
-    const topLevel = origin.reduce((lv, o) =>
-      Math.max(lv, ...o.rows.map(r => r.level)), 0);
-
-    if (info) {
-      return {
-        ...info,
-        cantrips:    (info.cantrips ?? 0) + extraCantrips,
-        spellsKnown: info.spellsKnown < 0 ? info.spellsKnown : (info.spellsKnown ?? 0) + extraSpells,
-        // No floor of 1: a half caster tops out at cantrips until 2nd level, and
-        // an origin that grants only a cantrip must not raise that ceiling.
-        maxLevel:    Math.max(info.maxLevel ?? 0, topLevel)
-      };
-    }
-    // No caster class, but the origin still owes spells - so the browser opens
-    // on its own terms. The list is left unrestricted: the text names a list in
-    // prose ("the cleric or wizard lists") and reading that reliably is beyond
-    // what the sentence supports.
-    return {
-      type: 'known',
-      cantrips: extraCantrips,
-      spellsKnown: extraSpells,
-      maxLevel: Math.max(1, topLevel),
-      fromOriginOnly: true
-    };
+    return info;
   }
 
   /**
@@ -1130,18 +1172,15 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
    * tab, plus every ability increase an absorbed origin grant carries - its
    * fixed ones and the ones picked. a5e's backgrounds give theirs this way, a
    * point to a named ability and one of the player's choice.
-   * @returns {number|null} null when the tab's input cannot be found
+   * @returns {number|null} null while the score is not set
    */
   static #projectedScore(ability) {
     if (!ability || ability === 'spellcasting') {
       ability = AM.itemGrants?.class?.spellcastingAbility || null;
       if (!ability || ability === 'none') return null;
     }
-    const input = AM.app?.element?.querySelector?.(`[name="abilities[${ability}]"]`);
-    const base = parseInt(input?.value, 10);
-    if (!Number.isFinite(base)) return null;
-
-    return base + (A5eMancer.originAbilityIncreases()[ability]?.bonus ?? 0);
+    const base = BuilderState.scores()[ability] ?? null;
+    return base === null ? null : base + (A5eMancer.originAbilityIncreases()[ability]?.bonus ?? 0);
   }
 
   /**
@@ -1170,190 +1209,230 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
     return total;
   }
 
-  static #bonusCache = { key: '', choices: [] };
+  static #bonusCache = { key: '', choices: [], auto: new Set() };
 
   /**
    * Spell choices the features chosen so far owe - read from the class's, the
-   * archetype's and the origins' grant trees, all at 1st level.
+   * archetype's and the origins' grant trees, all at 1st level - and the spells
+   * those features give outright.
    */
   static async #bonusSpellChoices() {
     const { ProseSpells } = await import('../utils/proseSpells.js');
-    if (!ProseSpells.enabled) return [];
     const docs = [];
-    for (const type of ['class', 'archetype', 'heritage', 'culture', 'background', 'destiny']) {
+    for (const type of ['class', 'archetype', 'heritage', 'mixedGift', 'culture', 'background', 'destiny']) {
       const store = AM.itemGrants?.[type];
-      if (!store?.absorb) continue;
-      docs.push(...await ProseSpells.docsFromGrantModels(store.features, store.choices));
+      if (type === 'mixedGift' && AM.mixedHeritage?.giftUuid) {
+        try { docs.push(await fromUuid(AM.mixedHeritage.giftUuid)); } catch { /* unreadable: nothing to ask */ }
+      }
+      if (store?.absorb) docs.push(...await ProseSpells.docsFromGrantModels(store.features, store.choices));
     }
-    const key = docs.map(d => d.uuid).sort().join('|');
+    const list = [...new Map(docs.filter(Boolean).map(d => [d.uuid, d])).values()];
+    const key = list.map(d => d.uuid).sort().join('|');
     if (A5eMancer.#bonusCache.key !== key) {
-      const lookup = await ProseSpells.lookup();
-      const choices = ProseSpells.owedChoices(docs.map(doc => ({ doc, isNew: true, level: 1 })), lookup);
-      A5eMancer.#bonusCache = { key, choices };
+      const choices = [], auto = new Set();
+      if (ProseSpells.enabled) {
+        const lookup = await ProseSpells.lookup();
+        choices.push(...ProseSpells.owedChoices(list.map(doc => ({ doc, isNew: true, level: 1 })), lookup));
+        for (const doc of list) {
+          const given = ProseSpells.parse(SiteText.stored(doc), lookup, { classKey: ProseSpells.classKeyOf(doc), name: doc.name }).auto;
+          for (const g of given) if (!g.atLevel || g.atLevel <= 1) auto.add(String(g.name).toLowerCase());
+        }
+      }
+      choices.push(...await OriginSpells.choices(list));
+      A5eMancer.#bonusCache = { key, choices, auto };
+      // What a feature gives needs no pick of it: the pick is free for another
+      A5eMancer.#dropGivenSpells(auto);
     }
-    return ProseSpells.decorate(A5eMancer.#bonusCache.choices, AM.creationBonusSpells, 'toggleBonusSpell');
+    const { choices } = A5eMancer.#bonusCache;
+    AM.builderSpellChoices = choices;
+    // Picks of a gift or culture since changed are not carried along
+    for (const k of Object.keys(AM.creationBonusSpells ?? {})) if (!choices.some(c => c.key === k)) delete AM.creationBonusSpells[k];
+    return ProseSpells.decorate(choices, AM.creationBonusSpells, 'toggleBonusSpell').map(c => {
+      const taken = A5eMancer.#spellsElsewhere(c.key);
+      return { ...c, options: c.options.map(o => ({ ...o, duplicate: !o.selected && taken.has(o.name.toLowerCase()) })) };
+    });
+  }
+
+  static #spellName(uuid) {
+    try { return String(fromUuidSync(uuid)?.name ?? '').toLowerCase(); } catch { return ''; }
+  }
+
+  static #dropGivenSpells(auto) {
+    const picks = AM.creationSpells;
+    if (!picks || !auto.size) return;
+    const keep = (list) => (list ?? []).filter(u => !auto.has(A5eMancer.#spellName(u)));
+    AM.creationSpells = { ...picks, cantrips: keep(picks.cantrips), spells: keep(picks.spells),
+      names: (picks.names ?? []).filter(n => !auto.has(n.toLowerCase())) };
+  }
+
+  /** Names of spells the character has by some other choice than this one: 'class', or a feature's key. */
+  static #spellsElsewhere(except) {
+    const names = new Set(A5eMancer.#bonusCache.auto);
+    if (except !== 'class') for (const u of [...(AM.creationSpells?.cantrips ?? []), ...(AM.creationSpells?.spells ?? [])]) names.add(A5eMancer.#spellName(u));
+    for (const c of A5eMancer.#bonusCache.choices) {
+      if (c.key === except) continue;
+      for (const u of AM.creationBonusSpells?.[c.key] ?? []) names.add(String(c.options.find(o => o.uuid === u)?.name ?? '').toLowerCase());
+    }
+    names.delete('');
+    return names;
   }
 
   static async toggleBonusSpell(_event, btn) {
     const { ProseSpells } = await import('../utils/proseSpells.js');
-    if (ProseSpells.toggle(AM.creationBonusSpells, A5eMancer.#bonusCache.choices, btn.dataset.choice, btn.dataset.uuid)) {
+    const { choice, uuid, name } = btn.dataset;
+    const picked = AM.creationBonusSpells?.[choice]?.includes(uuid);
+    if (!picked && A5eMancer.#spellsElsewhere(choice).has(String(name ?? '').toLowerCase())) {
+      ui.notifications.warn(game.i18n.localize('am.grants.duplicate-warn'));
+      return;
+    }
+    const model = A5eMancer.#bonusCache.choices.find(c => c.key === choice);
+    if (!picked && model?.count === 1) AM.creationBonusSpells[choice] = [];      // one of one is swapped
+    if (ProseSpells.toggle(AM.creationBonusSpells, A5eMancer.#bonusCache.choices, choice, uuid)) {
       await AM.app?.render(false, { parts: ['spells'] });
     }
   }
 
   /** Pick random valid cantrips + spells for the selected class (respecting quotas). */
-  static async #randomizeSpells() {
-    const className = A5eMancer.#getSelectedClassName();
-    const info = className ? A5eMancer.spellQuota(className) : null;
-    if (!info) return;
-
-    const maxLevel = info.maxLevel ?? 1;
-    if (!AM.allSpellsData) {
-      try { AM.allSpellsData = await SpellService.loadSpells(className, maxLevel); } catch { return; }
-    }
+  static #randomizeSpells() {
+    const info = A5eMancer.spellQuota(A5eMancer.#getSelectedClassName());
     const data = AM.allSpellsData;
-    if (!data) return;
+    if (!info || !data) return;
+    const taken = A5eMancer.#spellsElsewhere('class');
+    const free = (list) => A5eMancer.#shuffle((list ?? []).filter(s => !taken.has(s.name.toLowerCase())));
+    const fill = (have, pool, n) => [...have, ...pool.map(s => s.uuid).filter(u => !have.includes(u))].slice(0, Math.max(have.length, n));
 
-    const cantrips = A5eMancer.#shuffle([...(data.get(0) ?? [])]).slice(0, info.cantrips ?? 0);
-
-    const spellPool = [];
-    for (let lvl = 1; lvl <= maxLevel; lvl++) spellPool.push(...(data.get(lvl) ?? []));
-    A5eMancer.#shuffle(spellPool);
+    const pool = [];
+    for (let lvl = 1; lvl <= (info.maxLevel ?? 1); lvl++) pool.push(...(data.get(lvl) ?? []));
     /* Keyed on the count, not the caster type: the wizard prepares, but from a
        spellbook holding exactly six at 1st level, so it has a real number like a
        known caster does. Only the open-ended ones (-1) get the handful. */
     const cap  = info.spellsKnown ?? 0;
-    const want = cap > 0 ? cap : Math.min(spellPool.length, 4);
-    const spells = spellPool.slice(0, Math.max(0, want));
-
-    AM.creationSpells = {
-      cantrips: cantrips.map(s => s.uuid),
-      spells:   spells.map(s => s.uuid),
-      names:    [...cantrips, ...spells].map(s => s.name).sort()
-    };
+    const cantrips = fill(AM.creationSpells?.cantrips ?? [], free(data.get(0)), info.cantrips ?? 0);
+    const spells   = fill(AM.creationSpells?.spells ?? [], free(pool), cap < 0 ? 4 : cap);
+    const all = [...data.values()].flat();
+    AM.creationSpells = { cantrips, spells, names: [...cantrips, ...spells].map(u => all.find(s => s.uuid === u)?.name).filter(Boolean).sort() };
   }
 
-  static async #randomizeAbilities(form) {
-    const method = form.querySelector('#roll-method')?.value
-                   || StatRoller.getDiceRollingMethod();
+  /** Scores at random by the method in use; written to the fields, drawn by the caller. */
+  static async #randomizeAbilities() {
+    const method = StatRoller.getDiceRollingMethod();
+    const put = (scores) => BuilderState.ABILITIES.forEach((key, i) => {
+      if (scores[i] !== undefined) BuilderState.fields[`abilities[${key}]`] = String(scores[i]);
+      // The page still shows the old step, and the page is what is read first
+      const el = AM.app?.element?.querySelector(`[name="abilities[${key}]"]`);
+      if (el && scores[i] !== undefined) el.value = String(scores[i]);
+    });
 
     if (method === 'standardArray') {
-      // Shuffle the standard array values and assign to each dropdown
-      const values = [...StatRoller.getStandardArrayValues()];
-      for (let i = values.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [values[i], values[j]] = [values[j], values[i]];
-      }
-      for (let i = 0; i < 6; i++) {
-        const dd = form.querySelector(`#ability-${i}-dropdown`);
-        if (!dd) continue;
-        dd.value = String(values[i]);
-        dd.dispatchEvent(new Event('change', { bubbles: true }));
-      }
-
+      put(A5eMancer.#shuffle([...StatRoller.getStandardArrayValues()]));
     } else if (method === 'manualFormula') {
       const formula = game.settings.get(AM.ID, 'customRollFormula') || '4d6kh3';
       const scores = await StatRoller.rollAllScores(formula);
       if (scores.length < 6) return;
-
       // Roll a fresh pool and drop the results into random abilities — the player
       // can still reshuffle them by hand afterwards.
       AM.rolledPool = [...scores].sort((a, b) => b - a);
-      await AM.app?.render(false, { parts: ['abilities'] });
-
-      const shuffled = A5eMancer.#shuffle([...scores]);
-      for (let i = 0; i < 6; i++) {
-        const dd = document.getElementById(`ability-${i}-dropdown`);
-        if (!dd) continue;
-        dd.value = String(shuffled[i]);
-        dd.dispatchEvent(new Event('change', { bubbles: true }));
-      }
-
+      put(A5eMancer.#shuffle([...scores]));
     } else if (method === 'pointBuy') {
-      const min    = AM.ABILITY_SCORES.MIN;
-      const max    = AM.ABILITY_SCORES.MAX;
-      const budget = StatRoller.getTotalPoints();
+      const { MIN, MAX } = StatRoller.POINT_BUY_BOUNDS;
+      const min    = Math.max(AM.ABILITY_SCORES.MIN, MIN);
+      const max    = Math.min(AM.ABILITY_SCORES.MAX, MAX);
       const costs  = StatRoller.POINT_BUY_COSTS;
       const scores = Array(6).fill(min);
-      let left = budget;
+      let left = StatRoller.getTotalPoints() - StatRoller.calculateTotalPointsSpent(scores);
       // Randomly spend points until the budget is exhausted or no moves remain
-      let attempts = 0;
-      while (left > 0 && attempts < 10000) {
-        attempts++;
+      for (let attempts = 0; left > 0 && attempts < 10000; attempts++) {
         const i    = Math.floor(Math.random() * 6);
         const next = scores[i] + 1;
         if (next > max) continue;
         const extra = (costs[next] ?? 0) - (costs[scores[i]] ?? 0);
         if (extra <= left) { scores[i] = next; left -= extra; }
       }
-      for (let i = 0; i < 6; i++) {
-        const scoreEl = document.getElementById(`ability-score-${i}`);
-        const inputEl = document.getElementById(`ability-${i}-input`);
-        if (scoreEl) scoreEl.textContent = scores[i];
-        if (inputEl) {
-          inputEl.value = scores[i];
-          inputEl.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-      }
-      // Update remaining-points display
-      const spent     = StatRoller.calculateTotalPointsSpent(scores);
-      const remaining = form.querySelector('#remaining-points');
-      if (remaining) remaining.textContent = budget - spent;
+      put(scores);
     }
   }
 
-  static async noSubmit(event) {
-    if (event.target?.className?.includes('am-app-footer-cancel')) await AM.app?.close();
+  /* ── keeping, dropping, making ────────────────────────── */
+
+  static async #confirm(title, text, extra = '') {
+    const D = foundry.applications.api.DialogV2;
+    return D.confirm({
+      window: { title: game.i18n.localize(title), icon: 'fa-solid fa-hat-wizard' },
+      classes: ['am-builder-confirm'],
+      content: `<p>${game.i18n.localize(text)}</p>${extra}`,
+      rejectClose: false, modal: true
+    }).catch(() => false);
   }
 
-  static async resetOptions(_event, target) {
-    const form = target.ownerDocument.getElementById('a5e-mancer-app');
-    await SavedOptions.resetOptions(form);
-    AM.heritageGifts  = [];
-    AM.equipmentData  = null;
-    AM.app?.render(true);
+  /** Keep the draft and close. */
+  static async saveOptions() {
+    await AM.app?.close();
+    ui.notifications.info('am.app.optionsSaved', { localize: true });
+  }
+
+  /** Throw the draft away and close. */
+  static async discard() {
+    const app = AM.app;
+    if (!app) return;
+    if (BuilderState.touched && !await A5eMancer.#confirm('am.app.discard-title', 'am.app.discard-confirm')) return;
+    app.#discard = true;
+    await app.close();
+  }
+
+  static async resetOptions() {
+    const app = AM.app;
+    if (!app) return;
+    if (BuilderState.touched && !await A5eMancer.#confirm('am.app.reset', 'am.app.reset-confirm')) return;
+    await SavedOptions.clear();
+    BuilderState.reset();
+    app.visited = new Set(['start']);
+    app.tabGroups[BuilderState.GROUP] = 'start';
+    await app.render(false);
     ui.notifications.info('am.app.optionsReset', { localize: true });
   }
 
-  static navigatePrev(event) {
-    event.preventDefault();
-    const app = AM.app; if (!app) return;
-    const group = 'a5e-mancer-tabs';
-    const idx = TAB_ORDER.indexOf(app.tabGroups[group]);
-    if (idx > 0) app.changeTab(TAB_ORDER[idx - 1], group);
-  }
-
-  static navigateNext(event) {
-    event.preventDefault();
-    const app = AM.app; if (!app) return;
-    const group = 'a5e-mancer-tabs';
-    const idx = TAB_ORDER.indexOf(app.tabGroups[group]);
-    if (idx < TAB_ORDER.length - 1) app.changeTab(TAB_ORDER[idx + 1], group);
-  }
-
-  static #getSelectedClassName() {
-    // Try reading from the dropdown DOM element first
-    const ddEl = document.querySelector('#class-dropdown');
-    const opt  = ddEl?.options[ddEl?.selectedIndex];
-    if (opt?.textContent?.trim()) return opt.textContent.trim();
-
-    // Fallback: look up the name from loaded documents by UUID
-    const uuid = AM.SELECTED.class?.uuid;
-    if (uuid && AM.documents?.class) {
-      for (const group of AM.documents.class) {
-        const doc = group.docs?.find(d => d.uuid === uuid);
-        if (doc) return doc.name;
-      }
+  /**
+   * Make the character. The window closes when there is one, and not before:
+   * without a name it used to close all the same, and take the scores and the
+   * biography with it.
+   */
+  static async createCharacter() {
+    const app = AM.app;
+    if (!app || app.#creating) return;
+    const pending = BuilderState.pending();
+    const must = !String(BuilderState.fields['character-name'] ?? '').trim() ? ['start', 'am.errors.enter-name']
+      : !AM.SELECTED.class?.uuid ? ['class', 'am.errors.select-class'] : null;
+    if (must) {
+      app.visited.add('finalize');
+      app.changeTab(must[0], BuilderState.GROUP);
+      ui.notifications.warn(must[1], { localize: true });
+      return;
     }
-    return '';
+    app.#creating = true;
+    try {
+      if (pending.length) {
+        const esc = foundry.utils.escapeHTML;
+        const list = `<ul>${pending.map(p => `<li><b>${esc(game.i18n.localize(`am.app.tab-names.${p.tab}`))}</b>: ${esc(p.text)}</li>`).join('')}</ul>`;
+        if (!await A5eMancer.#confirm('am.app.submit', 'am.app.create-anyway', list)) return;
+      }
+      await app.busy('am.app.creating', async () => {
+        const actor = await ActorCreationService.createCharacter(null, { object: BuilderState.formData() });
+        if (!actor) return;
+        app.#discard = true;             // made: there is no draft of it to come back to
+        await app.close();
+        BuilderState.reset();
+      });
+    } finally { app.#creating = false; }
   }
+
+  static #getSelectedClassName() { return AM.SELECTED.class?.name ?? ''; }
 
   /* ── HP picker (class tab) ────────────────────────────── */
 
   static setHpMethod(_event, btn) {
     const method = btn.dataset.method;
     if (!['max', 'avg', 'roll'].includes(method)) return;
-    AM.hpChoice = { method, value: method === 'roll' ? (AM.hpChoice.value || 0) : 0 };
+    AM.hpChoice = { method, value: method === 'roll' ? (AM.hpChoice.rolled || 0) : 0, rolled: AM.hpChoice.rolled || 0 };
     AM.app?.render(false, { parts: ['class'] });
   }
 
@@ -1361,7 +1440,8 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
     const hitDie = AM.SELECTED.class?.hitDie ?? '';
     const num = parseInt(hitDie.replace('d', '')) || 0;
     if (!num) return;
-    AM.hpChoice = { method: 'roll', value: 1 + Math.floor(Math.random() * num) };
+    const value = 1 + Math.floor(Math.random() * num);
+    AM.hpChoice = { method: 'roll', value, rolled: value };
     AM.app?.render(false, { parts: ['class'] });
   }
 
@@ -1396,7 +1476,8 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
         const stillUsing = tradMap
           ? uuids.some(u => [...tradMap.values()].flat().some(m => m.uuid === u))
           : false;
-        if (!stillUsing) {
+        // One taken by itself stays; one that came with its maneuver goes with it
+        if (!stillUsing && !AM.creationManeuvers?.taken?.includes(tradition)) {
           const ti = traditions.indexOf(tradition);
           if (ti >= 0) traditions.splice(ti, 1);
         }
@@ -1419,7 +1500,30 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
       if (manName) names.push(manName);
     }
 
-    AM.creationManeuvers = { uuids, traditions, names: [...names].sort() };
+    AM.creationManeuvers = { uuids, traditions, names: [...names].sort(), taken: AM.creationManeuvers?.taken ?? [] };
+    BuilderState.syncTraditions();
+    AM.app?.render(false, { parts: ['maneuvers'] });
+  }
+
+  /** Learn the tradition being looked at without a maneuver of it, or give it back. */
+  static takeTradition(_event, btn) {
+    const key  = btn.dataset.tradition;
+    const info = ManeuverService.creationInfo(A5eMancer.#getSelectedClassName());
+    if (!key || !info) return;
+    const now = AM.creationManeuvers ?? { uuids: [], traditions: [], names: [] };
+    let traditions = [...now.traditions], taken = [...(now.taken ?? [])];
+    if (traditions.includes(key)) {
+      traditions = traditions.filter(t => t !== key);
+      taken = taken.filter(t => t !== key);
+    } else {
+      if (traditions.length >= info.traditions) {
+        ui.notifications.warn(game.i18n.format('am.app.maneuvers.tradition-limit', { n: info.traditions }));
+        return;
+      }
+      traditions.push(key); taken.push(key);
+    }
+    AM.creationManeuvers = { ...now, traditions, taken };
+    BuilderState.syncTraditions();
     AM.app?.render(false, { parts: ['maneuvers'] });
   }
 
@@ -1488,7 +1592,7 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
     if (!uuid) return;
 
     const className = A5eMancer.#getSelectedClassName();
-    // The same quota the counter shows, origin spells and preparation cap included
+    // The same quota the counter shows, preparation cap included
     const info      = A5eMancer.spellQuota(className);
     if (!info) return;
 
@@ -1497,6 +1601,10 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
     const spells    = [...(AM.creationSpells?.spells ?? [])];
     const names     = [...(AM.creationSpells?.names ?? [])];
     const spellName = btn.dataset.name ?? '';
+    if (![...cantrips, ...spells].includes(uuid) && A5eMancer.#spellsElsewhere('class').has(spellName.toLowerCase())) {
+      ui.notifications.warn(game.i18n.localize('am.grants.duplicate-warn'));
+      return;
+    }
 
     if (isCantrip) {
       const idx = cantrips.indexOf(uuid);
@@ -1532,7 +1640,7 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
     AM.app?.render(false, { parts: ['spells'] });
   }
 
-  static #filterSpells(allData, spellInfo, filter, selectedCantrips, selectedSpells) {
+  static #filterSpells(allData, spellInfo, filter, selectedCantrips, selectedSpells, elsewhere = new Set()) {
     const maxLevel    = spellInfo?.maxLevel ?? 1;
     const filterLevel = filter.level ?? null;
     const filterSchool = filter.school ?? null;
@@ -1558,7 +1666,7 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
         const isSelected = isCantrip
           ? selectedCantrips.includes(spell.uuid)
           : selectedSpells.includes(spell.uuid);
-        spells.push({ ...spell, isSelected, isCantrip });
+        spells.push({ ...spell, isSelected, isCantrip, duplicate: !isSelected && elsewhere.has(spell.name.toLowerCase()) });
       }
     }
 
@@ -1577,12 +1685,6 @@ export class A5eMancer extends HandlebarsApplicationMixin(ApplicationV2) {
     return { spells, levelPills, schoolPills, levelAllActive: filterLevel === null, schoolAllActive: !filterSchool };
   }
 
-  static async formHandler(event, _form, formData) {
-    if (event.submitter?.dataset.action === 'saveOptions') {
-      await SavedOptions.saveOptions(formData.object);
-      ui.notifications.info('am.app.optionsSaved', { localize: true });
-      return null;
-    }
-    return ActorCreationService.createCharacter(event, formData);
-  }
+  /** Nothing is submitted: see the form option. */
+  static async formHandler() {}
 }

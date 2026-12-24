@@ -50,9 +50,13 @@ export class AM {
   // one you chose, with the Narrator's approval. Only the gift — everything else
   // stays with the heritage itself. { enabled, sourceUuid, sourceName, giftUuid }
   static mixedHeritage     = { enabled: false, sourceUuid: '', sourceName: '', giftUuid: '' };
-  // Spells a heritage/culture hands out in its text rather than through a grant
-  // — a5e has no grant type for spells. { heritage: {name, rows:[{level,count}]} }
-  static originSpells      = {};
+  // The builder's typed fields by name, the picks of its Equipment step, and the
+  // spell choices its features owe. See builderState.js and builderEquipment.js
+  static builderFields       = {};
+  static equipmentPicks      = null;
+  static builderSpellChoices = [];
+  // Sizes, set by the heritage when it leaves no choice
+  static heritageSize        = '';
   // The class's archetype, when the class picks one at 1st level (cleric's
   // Divine Domain and its like). { level, options: [{name,uuid,img}], uuid }
   static archetypes        = { level: 0, options: [], uuid: null };

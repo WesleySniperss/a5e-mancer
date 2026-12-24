@@ -4,7 +4,7 @@
     <i class="fa-solid fa-hat-wizard am-sidebar-icon"></i>
     <div>
       <div class="am-sidebar-title">A5e Mancer</div>
-      <div class="am-sidebar-sub">Character Builder</div>
+      <div class="am-sidebar-sub">{{localize 'am.app.nav.subtitle'}}</div>
     </div>
   </div>
 
@@ -22,6 +22,7 @@
          tabindex="{{#if tab.cssClass}}0{{else}}-1{{/if}}">
         <i class="{{tab.icon}} am-step-icon" aria-hidden="true"></i>
         <span class="am-step-label">{{tab.label}}</span>
+        {{!-- Filled by DOMManager.updateTabIndicators: a check, or how much is still to choose --}}
         <span class="am-step-dot"></span>
       </a>
     {{/each}}

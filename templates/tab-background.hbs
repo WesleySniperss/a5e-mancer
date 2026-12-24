@@ -3,19 +3,6 @@
      role="tabpanel" id="background-panel" aria-labelledby="tab-background">
   <fieldset>
     <legend>{{localize 'am.app.background.tooltip'}}</legend>
-    <p>Your background describes your character's life before adventuring — their occupation, social standing, and the experiences that shaped their skills and outlook. Choose a background that fits your character's pre-adventure story.</p>
-    <hr />
-
-    <select id="background-dropdown" name="background" data-dtype="String"
-      aria-required="true" aria-describedby="background-description" style="display:none">
-      <option value="">{{localize 'am.app.background.select-placeholder'}}</option>
-      {{#each backgroundDocs}}
-        {{#each this.docs}}
-          <option value="{{this.id}} ({{this.packId}}) [{{this.uuid}}]">{{this.name}}</option>
-        {{/each}}
-      {{/each}}
-    </select>
-
     {{#if selectedItem}}
       {{!-- ── DETAIL VIEW ── --}}
       <div class="am-detail-view">
@@ -32,10 +19,15 @@
              role="region" aria-live="polite" aria-atomic="true">{{{selectedItem.descriptionHtml}}}</div>
 
         {{> am-item-grants}}
+
+        {{!-- What comes from two sides at once: another in its place --}}
+        {{> am-item-grants bgGrants=twiceGrants bgFeatures=noFeatures hasBgGrants=hasTwice
+                           grantsTitle='am.grants.twice-title' grantsHint='am.grants.twice-hint'}}
       </div>
     {{else}}
       {{!-- ── CARD BROWSER ── --}}
       <div class="am-card-browser">
+        <p class="am-hint">{{localize 'am.app.background.about'}}</p>
         <div class="am-card-search-row">
           <input type="text" class="am-card-search form-input" data-for="background"
             placeholder="{{localize 'am.app.background.search-placeholder'}}"
@@ -52,7 +44,7 @@
               <button type="button" class="am-card" role="listitem"
                 data-action="cardSelect"
                 data-type="background"
-                data-value="{{this.id}} ({{this.packId}}) [{{this.uuid}}]" data-uuid="{{this.uuid}}"
+                data-uuid="{{this.uuid}}"
                 data-name="{{this.name}}"
                 data-tooltip="{{this.name}}">
                 <img class="am-card-img" src="{{this.img}}" alt="" loading="lazy">

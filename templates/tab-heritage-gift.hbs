@@ -26,7 +26,7 @@
                   class="am-gift-option"
                   value="{{@index}}"
                   data-uuid="{{this.uuid}}"
-                  data-name="{{this.name}}" />
+                  data-name="{{this.name}}" {{#if this.checked}}checked{{/if}} />
                 <span class="am-gift-title">{{this.name}}</span>
               </label>
               {{#if this.description}}
@@ -38,8 +38,8 @@
           {{/each}}
         </div>
 
-        {{!-- Hidden field stores the chosen gift UUID for form submission --}}
-        <input type="hidden" name="heritageGiftUuid" id="heritage-gift-uuid" value="" />
+
+
 
       {{else}}
 

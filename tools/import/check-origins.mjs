@@ -26,8 +26,8 @@ const label = (d, l) => Object.values(d.system.grants).find((g) => g.label === l
 
 /* A. the documents */
 {
-  check('20 heritages and 33 cultures, with their traits, gifts and paragon gifts',
-    heritages.length === 20 && cultures.length === 33 && feats.length === ORIGINS.length - 53,
+  check('19 heritages and 33 cultures, with their traits, gifts and paragon gifts',
+    heritages.length === 19 && cultures.length === 33 && feats.length === ORIGINS.length - 52,
     `${heritages.length}/${cultures.length}/${feats.length}`);
   const ids = [...ORIGINS, ...OTHER].map((d) => d._id);
   check('every id is 16 letters and digits and unique across the pack', ids.every((i) => /^[A-Za-z0-9]{16}$/.test(i)) && new Set(ids).size === ids.length);

@@ -61,10 +61,7 @@
             </div>
             <input type="hidden" id="ability-{{@index}}-input"
               name="abilities[{{this.key}}]" value="{{this.currentScore}}" data-dtype="Number" />
-            {{!-- What the chosen background, feats and features add. Filled in from the
-                  picks by DOMManager.updateAbilityIncreases, not by re-rendering this tab,
-                  which would drop the scores already assigned in the dropdowns. --}}
-            <small class="am-ability-increase" data-ability="{{this.key}}" hidden></small>
+            <small class="am-ability-increase" data-ability="{{this.key}}"></small>
           </div>
         {{/each}}
       </div>
@@ -75,7 +72,7 @@
       <p>{{localize 'am.app.abilities.standard-array.description'}}</p>
       <hr />
 
-      <div class="ability-container flex justify-between items-center">
+      <div class="ability-container flex justify-between">
         {{#each abilities}}
           <div id="ability-block-{{@index}}" class="ability-block flex flex-col items-center gap-xs">
             <span class="ability-label">{{this.abbreviation}}</span>
@@ -88,10 +85,7 @@
               {{/each}}
             </select>
             <small class="ability-full-label">{{this.label}}</small>
-            {{!-- What the chosen background, feats and features add. Filled in from the
-                  picks by DOMManager.updateAbilityIncreases, not by re-rendering this tab,
-                  which would drop the scores already assigned in the dropdowns. --}}
-            <small class="am-ability-increase" data-ability="{{this.key}}" hidden></small>
+            <small class="am-ability-increase" data-ability="{{this.key}}"></small>
           </div>
         {{/each}}
       </div>
@@ -124,7 +118,7 @@
           </div>
         </div>
 
-        <div class="ability-container flex justify-between items-center"
+        <div class="ability-container flex justify-between"
              data-ability-pool="{{rolledPoolCsv}}">
           {{#each abilities}}
             <div id="ability-block-{{@index}}" class="ability-block flex flex-col items-center gap-xs">
@@ -138,17 +132,14 @@
                 {{/each}}
               </select>
               <small class="ability-full-label">{{this.label}}</small>
-              {{!-- What the chosen background, feats and features add. Filled in from the
-                    picks by DOMManager.updateAbilityIncreases, not by re-rendering this tab,
-                    which would drop the scores already assigned in the dropdowns. --}}
-              <small class="am-ability-increase" data-ability="{{this.key}}" hidden></small>
+              <small class="am-ability-increase" data-ability="{{this.key}}"></small>
             </div>
           {{/each}}
         </div>
 
       {{else}}
 
-        <div class="ability-container flex justify-between items-center">
+        <div class="ability-container flex justify-between">
           {{#each abilities}}
             <div id="ability-block-{{@index}}" class="ability-block flex flex-col items-center gap-xs">
               <span class="ability-label">{{this.abbreviation}}</span>
@@ -162,10 +153,7 @@
                 <i class="fa-solid fa-dice"></i>
               </button>
               <small class="ability-full-label">{{this.label}}</small>
-              {{!-- What the chosen background, feats and features add. Filled in from the
-                    picks by DOMManager.updateAbilityIncreases, not by re-rendering this tab,
-                    which would drop the scores already assigned in the dropdowns. --}}
-              <small class="am-ability-increase" data-ability="{{this.key}}" hidden></small>
+              <small class="am-ability-increase" data-ability="{{this.key}}"></small>
             </div>
           {{/each}}
         </div>

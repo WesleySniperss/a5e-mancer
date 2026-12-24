@@ -3,19 +3,6 @@
      role="tabpanel" id="class-panel" aria-labelledby="tab-class">
   <fieldset>
     <legend>{{localize 'am.app.class.tooltip'}}</legend>
-    <p>Your class defines your character's adventuring role, primary abilities, and how they grow in power. A5e classes are fully compatible with standard 5e classes but include expanded options like Archetypes and Exploration Knacks.</p>
-    <hr />
-
-    <select id="class-dropdown" name="class" data-dtype="String"
-      aria-required="true" aria-describedby="class-description" style="display:none">
-      <option value="">{{localize 'am.app.class.select-placeholder'}}</option>
-      {{#each classDocs}}
-        {{#each this.docs}}
-          <option value="{{this.id}} ({{this.packId}}) [{{this.uuid}}]">{{this.name}}</option>
-        {{/each}}
-      {{/each}}
-    </select>
-
     {{#if selectedItem}}
       {{!-- ── DETAIL VIEW ── --}}
       <div class="am-detail-view">
@@ -68,10 +55,7 @@
             {{/if}}
           </div>
 
-          <input type="hidden" name="hpMethod" value="{{hpChoice.method}}">
-          {{#if hpChoice.value}}
-            <input type="hidden" name="hpRollResult" value="{{hpChoice.value}}">
-          {{/if}}
+        {{/if}}
 
           {{!-- Spellcasting ability, when the class leaves it open --}}
           {{#if castingOptions}}
@@ -91,7 +75,6 @@
           {{/if}}
 
           {{> am-item-grants}}
-        {{/if}}
 
         {{!-- The archetype, when this class picks one at 1st level. Everything
               needed already existed for the level-up dialog; the builder just
@@ -112,7 +95,7 @@
               {{#each archetypeOptions}}
                 <button type="button" role="listitem"
                   class="am-card {{#if this.selected}}am-card-selected{{/if}}"
-                  data-action="selectArchetype" data-uuid="{{this.uuid}}"
+                  data-action="selectArchetype" data-uuid="{{this.uuid}}" data-name="{{this.name}}"
                   data-tooltip="{{this.name}}">
                   <img class="am-card-img" src="{{this.img}}" alt="" />
                   <span class="am-card-name">{{this.name}}</span>
@@ -149,6 +132,7 @@
     {{else}}
       {{!-- ── CARD BROWSER ── --}}
       <div class="am-card-browser">
+        <p class="am-hint">{{localize 'am.app.class.about'}}</p>
         <div class="am-card-search-row">
           <input type="text" class="am-card-search form-input" data-for="class"
             placeholder="{{localize 'am.app.class.search-placeholder'}}"
@@ -165,7 +149,7 @@
               <button type="button" class="am-card" role="listitem"
                 data-action="cardSelect"
                 data-type="class"
-                data-value="{{this.id}} ({{this.packId}}) [{{this.uuid}}]" data-uuid="{{this.uuid}}"
+                data-uuid="{{this.uuid}}"
                 data-name="{{this.name}}"
                 data-tooltip="{{this.name}}">
                 <img class="am-card-img" src="{{this.img}}" alt="" loading="lazy">
