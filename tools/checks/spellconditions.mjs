@@ -79,9 +79,12 @@ try {
       spells[name] = it;
       await wait(200);
     }
-    const tokens = await scene.createEmbeddedDocuments('Token', [
+    const made = await scene.createEmbeddedDocuments('Token', [
       (await caster.getTokenDocument({ x: 100, y: 100 })).toObject(),
       (await target.getTokenDocument({ x: 300, y: 100 })).toObject()]);
+    /* By actor: they do not always come back in the order they were asked for, and the button then marked the caster */
+    const tokens = [caster, target].map(a => made.find(t => t.actorId === a.id));
+    out.order = made[0].actorId === caster.id;
     const combat = await Combat.create({ scene: scene.id, flags: { 'a5e-mancer': { test: 'AM spellcond' } } });
     await combat.createEmbeddedDocuments('Combatant', [
       { tokenId: tokens[0].id, sceneId: scene.id, actorId: caster.id, initiative: 20 },
@@ -202,6 +205,7 @@ try {
   })()`);
   check(seen.pill === seen.card && seen.close === seen.panel, 'under a theme that paints chat text and buttons white: the card\'s button and the panel\'s cross keep the colour of what they are on', JSON.stringify(seen));
 
+  console.log(`        tokens came back ${r.order ? 'in' : 'out of'} order`);
   const g = r.grease?.fx;
   check(!!g && g.origin === r.grease.item && g.id === r.grease.statusId && /^Prone \\(Grease\\)$|Prone \(Grease\)/.test(g.name),
     'Grease failed: prone, the spell its origin, the HUD\'s own status', JSON.stringify(r.grease));
