@@ -217,6 +217,11 @@ export class A5eCharacterSheet extends ActorSheet {
             const { HouseRules } = await import('../utils/houseRules.js');
             return (await HouseRules.apply?.(actor)) ?? [];
           });
+          // Press the Attack and Fall Back, for a sheet from before a5e gave its basic actions (2026-12-24)
+          await step('press the attack', async () => {
+            const { TableRules } = await import('../utils/tableRules.js');
+            return ((await TableRules.giveMissing?.(actor)) ?? []).map(n => `${n}: added`);
+          });
           // Every tracker an a5e one, the hand-written ones untouched by rests (2026-11-29)
           await step('trackers', async () => {
             const { A5eFixes } = await import('../utils/a5eFixes.js');

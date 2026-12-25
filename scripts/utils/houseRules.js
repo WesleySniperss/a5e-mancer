@@ -25,8 +25,13 @@ import { AM } from '../am.js';
  *     writes nothing ("won't it eat performance, slow the load?" - the user).
  *   - Fill In does the same for one actor.
  *
- * The a5e compendium keeps a5e's text; what an actor has is the master's.
- * A master deleted: the copies keep what they had last.
+ * A compendium shows the master's text and actions too ("replace it all in the
+ * compendiums", the user 2026-12-24): put into the prepared data as the entry
+ * is read, never written - a5e's packs are locked, and its next update would
+ * write a5e's words back. So an a5e update cannot undo a house rule, and an
+ * entry dragged out of a compendium is made from the master.
+ * A master deleted: the copies keep what they had last, a compendium shows
+ * a5e's own again.
  */
 const SETTLE_MS = 4000;
 const PACE_MS = 150;
@@ -187,17 +192,75 @@ export class HouseRules {
     this.#timer = setTimeout(() => this.sweep().catch(err => AM.log(1, 'House Rules:', err)), SETTLE_MS);
   }
 
+  /* ── what a compendium shows ─────────────────────────────── */
+
+  /** Entries of these keys shown as their masters last time: to show a5e's own once a master is gone */
+  static #shown = new Set();
+
+  /**
+   * A compendium's entry, and an item of a creature in a compendium, prepared
+   * with its master's words and actions. Done as Foundry's Item prepares its
+   * base data: a5e builds the item's actions right after, from system.actions,
+   * whose entries are a5e's own objects - made here by the field that makes
+   * them. The source is not touched.
+   */
+  static #show(item) {
+    if (!game.ready || !item?.pack || !item.system) return;
+    const master = this.masterOf(item.name, item.type);
+    if (!master) return;
+    item.system.description = master.data.system.description;
+    const field = item.system.schema?.fields?.actions;
+    if (field) {
+      const made = field.initialize(foundry.utils.deepClone(master.data.system.actions), item.system, {});
+      item.system.actions = typeof made === 'function' ? made.call(item.system) : made;
+    }
+    this.#shown.add(this.key(item.name, item.type));
+  }
+
+  /** Entries already read, prepared again. Only those in memory: nothing is asked of the server */
+  static #refreshPacks() {
+    const keys = new Set([...this.#shown, ...this.masters().keys()]);
+    if (!keys.size) return;
+    const again = (item) => {
+      if (!keys.has(this.key(item.name, item.type))) return;
+      try { item.reset(); if (item.sheet?.rendered) item.render(false); }
+      catch (err) { AM.log(2, `House Rules: ${item.name} in ${item.pack} shows its old text:`, err); }
+    };
+    for (const pack of game.packs ?? []) {
+      if (pack.documentName === 'Item') for (const item of pack.contents ?? []) again(item);
+      else if (pack.documentName === 'Actor') for (const actor of pack.contents ?? []) for (const item of actor.items ?? []) again(item);
+    }
+  }
+
+  static #wrapPrepare() {
+    const proto = foundry.documents.Item?.prototype;
+    if (!proto?.prepareBaseData || proto.prepareBaseData.amHouseRules) return;
+    const original = proto.prepareBaseData;
+    const wrapped = function (...args) {
+      const result = original.apply(this, args);
+      if (this.pack) {
+        try { HouseRules.#show(this); } catch (err) { AM.log(2, `House Rules: ${this?.name} in a compendium keeps its own text:`, err); }
+      }
+      return result;
+    };
+    wrapped.amHouseRules = true;
+    proto.prepareBaseData = wrapped;
+  }
+
   static #changed(item, ...wasIn) {
     const touches = this.isMaster(item) || wasIn.some(Boolean);
     this.#masters = null;
+    if (touches) this.#refreshPacks();
     if (touches && game.user?.isActiveGM) this.#later();
   }
 
   static install() {
-    /* A copy made from now on is the master's from the start */
+    this.#wrapPrepare();
+    /* A copy made from now on is the master's from the start: on an actor, or
+       brought from a compendium into the world's items */
     Hooks.on('preCreateItem', (item) => {
       try {
-        if (!(item.parent instanceof Actor)) return;
+        if (item.pack || (item.parent && !(item.parent instanceof Actor)) || this.isMaster(item)) return;
         const change = this.#change(item._source);
         if (change) item.updateSource(change);
       } catch (err) { AM.log(2, 'House Rules: a new item kept its own text:', err); }
@@ -223,11 +286,13 @@ export class HouseRules {
     /* A master changed, made, moved in or out, deleted */
     Hooks.on('createItem', (item) => { if (!item.parent) this.#changed(item); });
     Hooks.on('updateItem', (item, change) => { if (!item.parent) this.#changed(item, 'folder' in (change ?? {})); });
-    Hooks.on('deleteItem', (item) => { if (!item.parent) { this.#masters = null; } });
+    Hooks.on('deleteItem', (item) => { if (!item.parent && !item.pack) { this.#masters = null; this.#refreshPacks(); } });
     for (const hook of ['createFolder', 'updateFolder', 'deleteFolder']) {
       Hooks.on(hook, (folder) => { if (folder?.type === 'Item') this.#changed(null, true); });
     }
     Hooks.once('ready', () => {
+      /* Entries read before the world's items were there */
+      try { this.#refreshPacks(); } catch (err) { AM.log(2, 'House Rules, the compendiums:', err); }
       if (!game.user?.isActiveGM) return;
       /* After the load has settled; masters seeded first (FallBack.seed) */
       setTimeout(() => this.sweep().catch(err => AM.log(1, 'House Rules:', err)), SETTLE_MS);

@@ -18,10 +18,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /**
  * @param {object} [o]
  * @param {number} [o.port]    the debugging port; one per browser at a time
+ * @param {boolean} [o.gpu]    draw with the graphics card: only for measuring frames
  * @returns {Promise<{ send: Function, evaluate: Function, click: Function,
  *                     shot: Function, close: Function, console: string[], sleep: Function }>}
  */
-export async function openBrowser({ port = 9333, width = 1600, height = 1000 } = {}) {
+export async function openBrowser({ port = 9333, width = 1600, height = 1000, gpu = false } = {}) {
   if (!EDGE) throw new Error('needs Edge');
   const profile = mkdtempSync(join(tmpdir(), 'am-cdp-'));
   /* Edge signed in to Windows brings its extensions into even a fresh
@@ -30,7 +31,7 @@ export async function openBrowser({ port = 9333, width = 1600, height = 1000 } =
      them — document.hidden, so every timer in it was throttled to as much as a
      minute, and a check of a few seconds ran for ten. No extensions, no
      background throttling, and the tab this script opens itself. */
-  const proc = spawn(EDGE, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+  const proc = spawn(EDGE, ['--headless=new', ...(gpu ? ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--force_high_performance_gpu'] : ['--disable-gpu']), '--no-first-run', '--no-default-browser-check',
     '--disable-extensions', '--disable-component-extensions-with-background-pages', '--disable-sync',
     '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
     '--disable-backgrounding-occluded-windows',

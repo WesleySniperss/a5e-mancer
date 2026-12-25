@@ -870,6 +870,31 @@ checks that the halves spend nothing and start no concentration, against the
 whole action, which does both. On 2.96.2 it fails 7 of 9. Point `--shots` at a
 directory to look at the cards.
 
+## `pressattack.mjs` — live, with the canvas
+
+    node tools/checks/pressattack.mjs --url <a copy's url> --user <a GM's user id>
+
+Press the Attack and Fall Back as the table plays them (about a minute): the four
+masters in House Rules and what a5e's compendiums show of them with their stored
+text untouched; the expertise die only for the one pressing, on melee attacks
+against the pressed creature, not at disadvantage; Exposed spent by one attack;
+Fall Back ending the press, Followed exposing; both gone at the start of the next
+turn; an older master rewritten and a hand-edited one kept. The folder itself, and
+how long an edit takes to reach every copy, is `fallback.mjs` (several minutes).
+
+## `conditions.mjs` — live, with the canvas
+
+    node tools/checks/conditions.mjs --url <a copy's url> --user <a GM's user id> [--shots <folder>]
+
+Conditions change the rolls their rules say (about a minute after the world is up).
+a5e writes many of them to keys it never reads; `EffectKeys` reads those as the
+working ones. Every condition with rules about rolls is put on and all the figures
+it moves are compared with its text; then real attacks and a save. After an a5e
+update a failure here means a5e changed its keys. Also Exposed as a status: in the
+token's menu the FIRST time it is opened (a sort in place used to drop the keys of
+statuses modules add), on our sheet, spent by one attack, complete however it was
+put on.
+
 ## `initiative.mjs` — live, a GM's client and a player's
 
     node tools/checks/initiative.mjs --url <a copy's url> --user <a GM's user id>

@@ -1,5 +1,5 @@
 /* The table's Fall Back and the House Rules folder, in real Foundry
- * (FallBack, HouseRules, 2026-12-02).
+ * (FallBack, HouseRules, 2026-12-02; the rule itself: pressattack.mjs).
  *
  * "Make it so you can roll away from any attack ... advantage, but only on one
  * attack ... anyone's"; "rewrite the ability itself, and the actors' copies

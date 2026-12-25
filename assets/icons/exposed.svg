@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <g fill="#f1f1f1">
+    <!-- A shield split from top to bottom -->
+    <path d="M238 54 L92 106 V242 C92 346 154 420 228 460 L244 396 L200 316 L256 236 L208 150 Z"/>
+    <path d="M286 58 L420 106 V242 C420 346 358 420 268 466 L286 396 L242 316 L298 236 L250 150 Z"/>
+  </g>
+</svg>

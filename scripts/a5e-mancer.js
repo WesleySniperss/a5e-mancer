@@ -22,6 +22,8 @@ import { SiteText } from './utils/siteText.js';
 import { ConditionAutomation } from './utils/conditionAutomation.js';
 import { ManeuverSaves } from './utils/maneuverSaves.js';
 import { FallBack } from './utils/fallBack.js';
+import { EffectKeys } from './utils/effectKeys.js';
+import { PressAttack } from './utils/pressAttack.js';
 import { HouseRules } from './utils/houseRules.js';
 import { AbilityWatch } from './utils/abilityWatch.js';
 import { DocumentLinks } from './utils/documentLinks.js';
@@ -68,6 +70,8 @@ Hooks.on('init', () => {
   try { ManeuverSaves.install(); } catch (err) { console.error('a5e-mancer | maneuver saves:', err); }
   // The table's Fall Back: from any melee attack; an attacker that follows is exposed - see fallBack.js
   try { FallBack.install(); } catch (err) { console.error('a5e-mancer | fall back:', err); }
+  // Press the Attack: its die against the pressed creature, Exposed, ended by Fall Back - see pressAttack.js
+  try { PressAttack.install(); } catch (err) { console.error('a5e-mancer | press the attack:', err); }
   // The world's House Rules folder: an actor's item follows its master there - see houseRules.js
   try { HouseRules.install(); } catch (err) { console.error('a5e-mancer | house rules:', err); }
 
@@ -78,6 +82,8 @@ Hooks.on('init', () => {
   try { A5eFixes.idempotentPrepare(); } catch (err) { console.error('a5e-mancer | idempotent prepare:', err); }
   try { A5eFixes.idempotentAbilities(); } catch (err) { console.error('a5e-mancer | idempotent abilities:', err); }
   try { A5eFixes.effectPhaseOnce(); } catch (err) { console.error('a5e-mancer | effect phase once:', err); }
+  // Conditions change the rolls their rules say: keys a5e writes and never reads - see effectKeys.js
+  try { EffectKeys.install(); } catch (err) { console.error('a5e-mancer | effect keys:', err); }
   // An actor's effect with a duration gets its start, so it counts down and ends - see A5eFixes.effectStart
   try { A5eFixes.effectStart(); } catch (err) { console.error('a5e-mancer | effect start:', err); }
   // "Next round" past a combatant that never had a turn stops the turn's events - see A5eFixes.skippedTurnEnd
@@ -167,8 +173,16 @@ Hooks.once('setup', () => {
   try { LinkMend.install(); } catch (err) { AM.log(1, 'Link mending failed:', err); }
   // Chat cards with range, target, area and components, from the compendium entry for a stub - see cardSummary.js
   try { CardSummary.install(); } catch (err) { AM.log(1, 'Card summaries failed:', err); }
+});
 
-  const DISARMED = {
+/**
+ * The module's own statuses in the token's menu: Disarmed, and the table's
+ * Exposed (fallBack.js). At ready: a5e's setup is asynchronous and starts the
+ * list over from its own conditions after every module's setup hook, so what
+ * was added there was gone before anyone saw it (Disarmed, found 2026-12-25).
+ */
+function addStatuses() {
+  const disarmed = {
     id:          'disarmed',
     label:       'Disarmed',
     name:        'Disarmed',
@@ -176,14 +190,15 @@ Hooks.once('setup', () => {
     // matcher also matches on `img`, so without it disarmed gets no badge.
     img:         'modules/a5e-mancer/assets/icons/disarmed.svg',
     icon:        'modules/a5e-mancer/assets/icons/disarmed.svg',
-    statuses:    ['disarmed'],
+    // None linked: a5e switches a status's linked ones on with it, and its own id among them is itself again
+    statuses:    [],
     description: 'The creature cannot hold weapons or make weapon attacks. It drops any held weapons.'
   };
-  // Only add if not already present (guard against double-registration on hot-reload)
-  if (!CONFIG.statusEffects.some(s => s.id === 'disarmed')) {
-    CONFIG.statusEffects.push(DISARMED);
+  for (const status of [disarmed, FallBack.status?.()]) {
+    if (status && !CONFIG.statusEffects.some(s => s.id === status.id)) CONFIG.statusEffects.push(status);
   }
-});
+}
+Hooks.once('ready', () => { try { addStatuses(); } catch (err) { AM.log(1, 'Statuses not added:', err); } });
 
 /* ── Compendium browser filter fix ──────────────────────── */
 /* Pure system bugfix (no module UI involved), so it runs even when the module's
@@ -430,7 +445,7 @@ Hooks.once('ready', async () => {
   const arr = game.settings.get(AM.ID, 'customStandardArray') || StatRoller.getDefaultStandardArray();
   if (!arr || arr.trim() === '')
     game.settings.set(AM.ID, 'customStandardArray', StatRoller.getDefaultStandardArray());
-  globalThis.a5eMancer = { AM, beyond20Report: () => Beyond20Service.report(), linkReport: () => LinkMend.report(), sessionReport: () => GraphicsGuard.report(),
+  globalThis.a5eMancer = { AM, reseedRules: async () => (await import('./utils/tableRules.js')).TableRules.seed({ again: true }), beyond20Report: () => Beyond20Service.report(), linkReport: () => LinkMend.report(), sessionReport: () => GraphicsGuard.report(),
     checkDrift: (when) => AbilityWatch.checkDrift(when) };
   Hooks.callAll('a5eMancer.Ready');
 
@@ -705,10 +720,12 @@ let _hudHoveredBtn    = null;
  * registration order: the system's own list, then whatever each module appended
  * as it loaded. Fifty-eight icons in load order are a scan every single time.
  *
- * Sorted IN PLACE, never replaced. Core resolves a status by key as well as by
- * search (`CONFIG.statusEffects[id]`), and those keys live on the array object
- * itself — `sort` permutes the numeric indices and leaves them be, whereas
- * assigning a new array would drop every one and break toggling outright.
+ * Core resolves a status by key as well as by search (`CONFIG.statusEffects[id]`),
+ * and the token's menu is made of those keys. Since v14 the list is a Proxy that
+ * writes the keys itself, and drops the one of whatever stood at an index that is
+ * written over: `sort` in place moved the entries and lost the keys of most that
+ * moved, so the first menu opened had none of the statuses modules added. A
+ * sorted copy goes back entry by entry instead, as core's own setter does.
  *
  * @returns {boolean} whether the order actually changed
  */
@@ -721,7 +738,7 @@ function sortStatusEffects() {
     const collator = new Intl.Collator(game.i18n?.lang ?? 'en', { sensitivity: 'base', numeric: true });
     const label    = (s) => game.i18n.localize(s?.name ?? s?.label ?? s?.id ?? '');
 
-    list.sort((a, b) => {
+    const sorted = [...list].sort((a, b) => {
       // A module that runs its own conditions keeps them together at the end —
       // they belong to a different game than the system's own status list.
       const fa = ConditionSource.isForeign(a, a?.id) ? 1 : 0;
@@ -730,7 +747,11 @@ function sortStatusEffects() {
       return collator.compare(label(a), label(b));
     });
 
-    const changed = before !== list.map(s => s?.id).join('|');
+    const changed = before !== sorted.map(s => s?.id).join('|');
+    if (changed) {
+      list.length = 0;
+      list.push(...sorted);
+    }
     if (changed) AM.log(3, `Sorted ${list.length} status effects for the token HUD`);
     return changed;
   } catch (err) {
@@ -742,7 +763,7 @@ function sortStatusEffects() {
 /* Sorted once every module has registered. Deferred past `ready` on purpose:
    modules append their own statuses from their `ready` handlers, and this has
    to run after the last of them. */
-Hooks.once('ready', () => setTimeout(sortStatusEffects, 0));
+Hooks.once('ready', () => setTimeout(() => { addStatuses(); sortStatusEffects(); }, 0));
 
 /* Drop a condition's duration badge.
    The deleteActiveEffect hook below reconciles these on its own, but switching
