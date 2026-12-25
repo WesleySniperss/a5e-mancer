@@ -191,6 +191,17 @@ try {
     return out;
   })()`);
 
+  /* A theme that colours every span in the chat, and every button, white (Carolingian UI does, outside any layer) */
+  const seen = await b.evaluate(`(async () => {
+    const st = document.createElement('style'); st.textContent = 'body .chat-message span, body button { color: rgb(255, 255, 255); }'; document.head.append(st);
+    const li = document.createElement('li'); li.className = 'chat-message'; li.style.cssText = 'background: rgb(238, 232, 220); color: rgb(20, 20, 20)';
+    li.innerHTML = '<div class="am-spell-conditions"><button type="button" class="am-spell-condition"><span>Poisoned</span></button></div>'; document.body.append(li);
+    const p = document.createElement('div'); p.className = 'am-item-desc-panel'; p.innerHTML = '<div class="am-item-desc-header"><button type="button" class="am-item-desc-close">x</button></div>'; document.body.append(p);
+    const c = (e) => getComputedStyle(e).color, out = { pill: c(li.querySelector('span')), card: c(li), close: c(p.querySelector('button')), panel: c(p) };
+    st.remove(); li.remove(); p.remove(); return out;
+  })()`);
+  check(seen.pill === seen.card && seen.close === seen.panel, 'under a theme that paints chat text and buttons white: the card\'s button and the panel\'s cross keep the colour of what they are on', JSON.stringify(seen));
+
   const g = r.grease?.fx;
   check(!!g && g.origin === r.grease.item && g.id === r.grease.statusId && /^Prone \\(Grease\\)$|Prone \(Grease\)/.test(g.name),
     'Grease failed: prone, the spell its origin, the HUD\'s own status', JSON.stringify(r.grease));

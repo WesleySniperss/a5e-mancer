@@ -2416,6 +2416,12 @@ button.lu-levels-title {
   &:hover { opacity: 1; }
 }
 
+/* The panel is a light page in a dark interface: a dark theme's button and link
+   colours are white here, and the ✕ could not be seen (2026-12-25) */
+.am-item-desc-panel :is(.am-item-desc-close, .am-item-desc-back, a.content-link > i, a.inline-roll > i) {
+  color: inherit !important;
+}
+
 .am-item-desc-body {
   flex: 1;
   overflow-y: auto;
@@ -3765,36 +3771,48 @@ button.lu-levels-title {
     margin-right: 2px;
 }
 
-/* Light, with dark text, like a5e's own prompt buttons on the card - the
-   theme's button colours gave dark text on the dark card */
+/* In the card's own text colour, on a tint of it: it reads on a dark card and on
+   a light one, whatever the theme. A light fill with dark text did not:
+   Carolingian UI colours every span in the chat, so the label came out white on
+   white (2026-12-25). !important because that rule is outside any layer. */
 .chat-message .am-spell-condition {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 5px;
     width: auto;
     flex: 0 0 auto;
     height: 26px;
     min-height: 0;
     line-height: 24px;
-    padding: 0 9px 0 4px;
-    border: 1px solid rgba(0, 0, 0, 0.35);
+    padding: 0 10px 0 4px;
+    border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
     border-radius: 999px;
-    background: #dcd7cf;
-    color: #111;
+    background: color-mix(in srgb, currentColor 10%, transparent);
+    color: inherit !important;
     font-size: 0.85em;
     font-weight: 600;
+    text-shadow: none;
     cursor: pointer;
 }
 
+.chat-message .am-spell-condition :is(span, i) {
+    color: inherit !important;
+}
+
 .chat-message .am-spell-condition:hover {
-    background: #eee9e1;
+    border-color: currentColor;
+    background: color-mix(in srgb, currentColor 20%, transparent);
     box-shadow: 0 0 4px rgba(var(--am-gold-rgb, 200, 160, 60), 0.6);
 }
 
+/* a5e's status icons are white: a dark disc keeps them visible on a light card */
 .chat-message .am-spell-condition img {
     width: 18px;
     height: 18px;
+    padding: 1px;
     border: 0;
+    border-radius: 50%;
+    background: #1c1a20;
     flex: 0 0 18px;
 }
 
