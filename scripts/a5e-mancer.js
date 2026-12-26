@@ -31,6 +31,7 @@ import { LinkMend } from './utils/linkMend.js';
 import { InitiativeRelay } from './utils/initiativeRelay.js';
 import { PartRolls } from './utils/partRolls.js';
 import { GraphicsGuard } from './utils/graphicsGuard.js';
+import { QuietCanvas } from './utils/quietCanvas.js';
 /* As a namespace, read where it is used: a name imported from a file the browser
    holds an older copy of stops the whole module loading - see fresh-scripts.js. */
 import * as LivePatch from './utils/livePatch.js';
@@ -218,6 +219,8 @@ Hooks.once('ready', () => { try { PartRolls.install(); } catch (err) { AM.log(1,
 Hooks.once('ready', () => { try { GraphicsGuard.install(); } catch (err) { AM.log(1, 'graphics guard failed:', err); } });
 // On a phone light graphics comes on by itself, once, before the canvas is drawn - see GraphicsGuard.phoneDefault
 Hooks.once('setup', () => { try { GraphicsGuard.phoneDefault?.(); } catch (err) { AM.log(1, 'light graphics, phone:', err); } try { GraphicsGuard.shadeDice(); } catch (err) { AM.log(1, 'light graphics, dice:', err); } });
+/* The map drawn when it has changed, not sixty times a second regardless (quietCanvas.js). */
+Hooks.on('canvasReady', () => { try { QuietCanvas.install(); } catch (err) { AM.log(1, 'quiet canvas failed:', err); } });
 
 /* A character's darkvision carried to their token (tokenVision.js). */
 Hooks.once('ready', () => { try { TokenVision.installHooks(); } catch (err) { AM.log(1, 'Token vision hooks failed:', err); } });

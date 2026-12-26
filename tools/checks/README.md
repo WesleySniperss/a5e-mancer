@@ -989,3 +989,30 @@ Run the whole set on a copy with only one browser logged in as the GM: a check's
 browser left behind by an interrupted run stays logged in, and a5e's createActor
 hook then adds the basic actions once per GM client (159 items, not 53), and every
 write is answered twice.
+
+## `windowblur.mjs` — live
+
+    node tools/checks/windowblur.mjs --url <a copy's url> --user <a GM's user id>
+
+Foundry blurs the map behind every window and works the blur out again each time
+the map is drawn; a dialog took the graphics card from 24 W to 45 W (Firefox,
+2026-12-26), on a laptop played on its battery. With a dialog, a5e's own sheet, a
+journal and a tooltip open it checks that nothing on the page blurs what is
+behind it, that the setting `windowBlur` brings Foundry's blur back and takes it
+off with no reload, that every window still has a background of its own, and that
+a theme's glass windows keep theirs. No canvas; under a minute.
+
+## `quietcanvas.mjs` and `quietcanvaslive.mjs`
+
+    node tools/checks/quietcanvas.mjs
+    node tools/checks/quietcanvaslive.mjs --url <a copy's url> --user <a GM's user id>
+
+"Can we make Foundry not work like a game engine?" (2026-12-26). Foundry draws the
+whole map sixty times a second with nothing on it moving; `quietCanvas.js` draws it
+when it has changed, and `quietPage.js` moves the page's endless little animations
+in steps, for one of them had the browser put the whole page together 144 times a
+second. The first check has the logic, on a clock and a stage of its own. The
+second has everything that moves on a real map - tokens, pings, the view, floating
+numbers, a torch, the turn marker, clouds, rain, a video, Sequencer, a token
+dragged by the mouse - and at the skipped ticks draws after all and compares with
+the screen pixel by pixel: a difference is a change that was missed.

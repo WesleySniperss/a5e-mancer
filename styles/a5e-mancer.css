@@ -3979,3 +3979,18 @@ body.crlngn-ui #combat-popout nav.combat-controls button.combat-control.icon[cla
 
 .application.am-builder .am-chosen-line { margin: 0.2rem 0; }
 .application.am-builder .am-take-tradition { width: auto; height: auto; padding: 0.3rem 0.8rem; margin-block: 0.4rem; }
+
+/* ── No blur behind windows (setting windowBlur) ──────────
+   Foundry's own windows, menu and tooltips, and the small pieces of an a5e
+   sheet that blur on top of them. A theme's glass windows are see-through by
+   the player's own choice and are unreadable without the blur: left alone. */
+body.am-no-window-blur:not(.crlngn-glass-effect) :is(
+  .application, .app, .window-content, #menu, #tooltip, .locked-tooltip,
+  .a5e-nav-item, .a5e-effect-item, .a5e-spell-slot
+),
+body.am-no-window-blur:not(.crlngn-glass-effect) :is(
+  .corruption-counter, .fatigue-counter, .inebriated-counter, .strife-counter
+)::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}

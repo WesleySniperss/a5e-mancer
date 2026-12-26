@@ -138,6 +138,26 @@ export function registerSettings() {
   game.settings.register(AM.ID, 'lightGraphicsBefore', {
     scope: 'client', config: false, type: Object, default: {}
   });
+  // Foundry blurs the map behind every window, and the browser works the blur
+  // out again each time the map is drawn: one dialog took the graphics card
+  // from 24 W to 45 W. Taken off by a class on the page; the rule is in
+  // a5e-mancer.css. Each browser has its own, as each has its own battery.
+  const windowBlur = (on) => document.body?.classList.toggle('am-no-window-blur', on !== true);
+  game.settings.register(AM.ID, 'windowBlur', {
+    name: 'am.settings.window-blur.name', hint: 'am.settings.window-blur.hint',
+    scope: 'client', config: true, type: Boolean, default: false, onChange: windowBlur
+  });
+  windowBlur(game.settings.get(AM.ID, 'windowBlur'));
+  // The map drawn when it has changed, not sixty times a second, and the page's
+  // endless little animations in steps - see quietCanvas.js and quietPage.js
+  const quietCanvas = (on) => Promise.all([import('./utils/quietCanvas.js'), import('./utils/quietPage.js')])
+    .then(([{ QuietCanvas }, { QuietPage }]) => { QuietCanvas.on = on !== false; QuietPage.on = on !== false; })
+    .catch(err => AM.log(1, 'Quiet canvas:', err));
+  game.settings.register(AM.ID, 'quietCanvas', {
+    name: 'am.settings.quiet-canvas.name', hint: 'am.settings.quiet-canvas.hint',
+    scope: 'client', config: true, type: Boolean, default: true, onChange: quietCanvas
+  });
+  quietCanvas(game.settings.get(AM.ID, 'quietCanvas'));
 
   game.settings.register(AM.ID, 'enableRandomize', {
     name: 'am.settings.randomize.name', hint: 'am.settings.randomize.hint',
