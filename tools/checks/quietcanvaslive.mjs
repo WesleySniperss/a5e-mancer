@@ -83,7 +83,10 @@ try {
   })()`);
   /* The mouse itself: a token dragged, with its ruler */
   const m = await b.evaluate('__drag.start()'), mouse = (type, x, y, buttons) => b.send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' && !buttons ? 'none' : 'left', buttons, clickCount: type === 'mouseMoved' ? 0 : 1 });
-  for (let i = 4; i >= 0; i--) { await mouse('mouseMoved', m.x - 2 * i, m.y, 0); await b.sleep(40); } await mouse('mousePressed', m.x, m.y, 1); await b.sleep(150);
+  const over = async () => { for (let i = 4; i >= 0; i--) { await mouse('mouseMoved', m.x - 2 * i, m.y, 0); await b.sleep(40); } };
+  // A click first: the first press on a token after a load can take the page 0.7 s, and a drag begun in it is lost, with this drawing or without
+  await over(); const t0 = Date.now(); await mouse('mousePressed', m.x, m.y, 1); console.log(`        the first press was answered in ${Date.now() - t0} ms`); await mouse('mouseReleased', m.x, m.y, 0); await b.sleep(1200);
+  await over(); await mouse('mousePressed', m.x, m.y, 1); await b.sleep(150);
   for (let i = 1; i <= 30; i++) { await mouse('mouseMoved', m.x + (m.X - m.x) * i / 30, m.y + (m.Y - m.y) * i / 30, 1); await b.sleep(20); }
   const held = await b.evaluate('__drag.look()'); await b.sleep(300); await mouse('mouseReleased', m.X, m.Y, 0);
   const drag = await b.evaluate('__drag.end()'); r.cases['dragged by mouse'] = drag; r.where = drag.where;
