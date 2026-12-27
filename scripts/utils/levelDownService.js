@@ -172,7 +172,11 @@ export class LevelDownService {
       case 'skillSpecialty': return `${g.specialtyData?.skill ?? ''} specialty: ${join(g.specialtyData?.specialties)}`.trim();
       case 'exertion': return 'exertion';
       case 'rollOverride': return `roll: ${join(g.rollOverrideData?.keys)}`;
-      default: return g.grantType;
+      default: {
+        /* a class resource and the like: by its own name - "resource" six times says nothing */
+        const own = Object.entries(this.#source(g)?.system?.grants ?? {}).find(([id, x]) => id === g.grantId || x?._id === g.grantId)?.[1];
+        return own?.name || own?.label || g.grantType;
+      }
     }
   }
 
