@@ -20,6 +20,7 @@ export class A5eFixes {
     this.damageBonusFormulas();
     this.paralyzedAdvantage();
     this.hudPalette();
+    this.chatCards();
     this.quantityConsumers();
     this.packQuantities();
     this.resourceEntriesWatch();
@@ -230,6 +231,80 @@ export class A5eFixes {
     });
     // a5e's _onClose has unmounted the last one itself
     Hooks.on('closeTokenHUDA5e', (hud) => kept.delete(hud));
+  }
+
+  /**
+   * A chat card's component, taken down once its card is gone.
+   *
+   * a5e mounts a Svelte component on every drawing of an item, roll or table
+   * card (its renderChatMessageHTML hook) and unmounts one in all: the last,
+   * on the client that deletes the message. A card is drawn for the log and
+   * again for the notification over the map, and again at each update of its
+   * message; every drawing thrown away stayed alive with its nodes, listeners
+   * and effects. Measured 2026-12-27, ten cards posted and updated twice: 1400
+   * nodes and 631 KB a card, 560 KB of it still held with the cards deleted.
+   *
+   * Each drawing is kept here with its element, and taken down a quarter of a
+   * minute after that element left the page for good: with no parent, the way
+   * Foundry's replaceWith() and remove() leave one, or inside a window that
+   * has been closed (the chat popped out, a single message popped out). One
+   * that never got into the page goes once its message is drawn again or
+   * deleted. One inside anything else belongs to somebody and is left alone.
+   *
+   * Svelte's unmount is inside a5e's bundle; its preDeleteChatMessage hook does
+   * exactly this to whatever it is given. With no such hook nothing is done,
+   * and once a5e takes old cards down itself, doing it again changes nothing
+   * (Svelte ignores a component it no longer holds).
+   */
+  static chatCards() {
+    if (this.#done.has('chatCards')) return;
+    this.#done.add('chatCards');
+    const takeDown = (Hooks.events?.preDeleteChatMessage ?? []).map((h) => h?.fn ?? h)
+      .find((fn) => typeof fn === 'function' && /_svelteComponent\s*&&\s*[\w$]+\(\s*[\w$]+\._svelteComponent\s*\)/.test(String(fn)));
+    if (!takeDown) return;
+    const GONE_MS = 15000, LOOK_MS = 10000, FORGET_MS = 10 * 60 * 1000;
+    const drawn = new Map();      // component -> { id, n, el, wrap, seen, gone }; wrap: what Foundry made it in
+    const latest = new Map();     // message id -> the number of its last drawing
+    let count = 0, timer = null, rounds = 0;
+
+    const left = ({ el, wrap }) => {
+      const root = el.getRootNode();
+      if (root === el || (root === wrap && el.parentNode === wrap)) return true;
+      return !!root.matches?.('.application') && foundry.applications.instances?.get(root.id)?.element !== root;
+    };
+    const look = () => {
+      timer = null;
+      const now = Date.now();
+      for (const [component, d] of drawn) {
+        if (d.el.isConnected) { d.seen = true; d.wrap = null; d.gone = 0; continue; }
+        d.gone ||= now;
+        if (now - d.gone >= GONE_MS && left(d) && (d.seen || latest.get(d.id) > d.n || !game.messages?.has(d.id))) {
+          drawn.delete(component);
+          try { takeDown({ _svelteComponent: component }); }
+          catch (err) { AM.log(1, 'A chat card\'s component could not be taken down:', err); }
+        } else if (now - d.gone > FORGET_MS) drawn.delete(component);
+      }
+      for (const id of latest.keys()) if (!game.messages?.has(id)) latest.delete(id);
+      if (--rounds > 0) timer = setTimeout(look, LOOK_MS);
+    };
+    // Looked over for a minute after a card is drawn or deleted, then not until the next
+    const watch = () => { rounds = 6; timer ??= setTimeout(look, LOOK_MS); };
+    const keep = (message, el) => {
+      const component = message?._svelteComponent;
+      if (!component || !el || drawn.has(component)) return;
+      const d = { id: message.id, n: ++count, el, wrap: el.parentNode, seen: el.isConnected, gone: 0 };
+      drawn.set(component, d);
+      latest.set(message.id, d.n);
+      if (!d.seen) setTimeout(() => { d.seen ||= d.el.isConnected; }, 250);
+    };
+
+    // The cards the world opened with were drawn before this
+    for (const el of document.querySelectorAll('.chat-message[data-message-id]')) keep(game.messages?.get(el.dataset.messageId), el);
+    Hooks.on('renderChatMessageHTML', (message, html) => {
+      keep(message, html instanceof HTMLElement ? html : html?.[0]);
+      watch();
+    });
+    Hooks.on('deleteChatMessage', watch);
   }
 
   /**
