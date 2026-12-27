@@ -27,12 +27,14 @@ const MM_ICONS = {
   seeking:         'perception/shadow-stealth-eyes-purple.webp',
   pressure:        'sonic/projectile-shock-wave-blue.webp',
   resonance:       'sonic/projectile-sound-rings-wave.webp',
+  exchange:        'movement/pinwheel-turning-blue.webp',
   suggestion:      'control/hypnosis-mesmerism-pendulum.webp',
   countercast:     'defensive/shield-barrier-deflect-gold.webp',
   'soul-link':     'control/debuff-chains-ropes-net-purple-blue.webp',
   'generous-hand': 'life/heart-hand-gold-green.webp',
   cleansing:       'life/cross-beam-green.webp',
   recall:          'time/arrows-circling-green.webp',
+  stay:            'control/debuff-chains-shackles-movement-blue.webp',
   harvest:         'death/skeleton-skull-soul-blue.webp',
   ricochet:        'movement/trail-streak-zigzag-teal.webp',
   riposte:         'defensive/shield-barrier-blades-teal.webp',
@@ -61,7 +63,14 @@ const MM_ICONS = {
 export class MagicManeuverPack {
 
   static PACK_NAME = 'a5e-mancer-magic-maneuvers';
-  static VERSION   = 15;         // bump to force a rebuild after data changes (15: Residue's exertion is its spell's level)
+  static VERSION   = 16;         // bump to force a rebuild after data changes (16: Stay, Exchange, new Poison and Cleansing, Residue rolls)
+  /* A line of the catalogue's text that a change of rules took away. A learned
+     copy that still has it is brought up to date, once, after the rebuild
+     (#renewLearned); a copy whose text somebody wrote themselves is left alone. */
+  static #OLD_RULE = {
+    poison:    'takes a -1 penalty to its d20 rolls',
+    cleansing: 'for each healing die that rolled its highest number'
+  };
   /* The feature that gives a magic maneuver caster its exertion pool, kept
      under one id so a character's copy is always recognisable. */
   static FEATURE_ID = 'amMagicManeuvers';
@@ -132,6 +141,7 @@ export class MagicManeuverPack {
          afterwards keeps it where they put it. */
       if (created || (Number(built) || 0) < 11) await this.#placeBesideSystemManeuvers(pack);
       await this.#rememberVersion(this.VERSION);
+      this.#renewLearned().catch(err => AM.log(1, 'Learned magic maneuvers were not brought up to date:', err));
       ui.notifications.info(`${AM.NAME}: magic maneuver compendium ready (${MAGIC_MANEUVERS.length} entries).`);
       return pack;
     } catch (err) {
@@ -238,6 +248,7 @@ export class MagicManeuverPack {
     /* A maneuver that states a reach in feet carries it on its action, so a5e's
        card shows it ("30 ft.") the way it shows a spell's */
     const ranges = m.range ? { [foundry.utils.randomID()]: { range: m.range, unit: 'feet', value: 0 } } : {};
+    const rolls = this.#rolls(m);
 
     return {
       name: m.name,
@@ -256,6 +267,7 @@ export class MagicManeuverPack {
             default: true,
             activation: { cost: 1, type: this.#activationType(m), reactionTrigger: m.reactionTrigger ?? '' },
             ranges,
+            ...(rolls ? { rolls } : {}),
             consumers: {
               [consumerId]: {
                 type:            'resource',
@@ -280,6 +292,19 @@ export class MagicManeuverPack {
           activation:    m.activation
         }
       }
+    };
+  }
+
+  /**
+   * A maneuver with an attack of its own (Residue) rolls it: the attack and one
+   * die of damage. How many dice, and of what type, is the spell's before it:
+   * put in as it is rolled, with the exertion (#chargeBySpellLevel).
+   */
+  static #rolls(m) {
+    if (!m.roll) return null;
+    return {
+      [foundry.utils.randomID()]: { type: 'attack', attackType: m.roll.attackType, ability: 'spellcasting', bonus: '', critThreshold: 20, proficient: true, default: true, label: '' },
+      [foundry.utils.randomID()]: { type: 'damage', formula: `1d${m.roll.die}`, damageType: m.roll.damageType, canCrit: true, critBonus: '', default: true, label: 'For each level of the spell' }
     };
   }
 
@@ -415,7 +440,7 @@ export class MagicManeuverPack {
      becomes the level of the last spell of 1st level or higher this actor
      cast, as that spell's card states it (system.castingLevel). With none, it
      charges nothing and says so: the maneuver needs a spell to follow. */
-  static #lastSpell = new Map();            // actor uuid -> { level, at }
+  static #lastSpell = new Map();            // actor uuid -> { level, type, at }
   static #SPELL_WINDOW = 10 * 60 * 1000;
 
   static #installSpellLevelCost() {
@@ -427,7 +452,8 @@ export class MagicManeuverPack {
       const level = Number(sys.castingLevel);
       if (!sys.actorId || !(level >= 1)) return;
       if (fromUuidSync(sys.itemId)?.type !== 'spell') return;
-      this.#lastSpell.set(sys.actorId, { level, at: Date.now() });
+      const type = (sys.rollData ?? []).find(r => r?.type === 'damage' && r.damageType)?.damageType ?? null;
+      this.#lastSpell.set(sys.actorId, { level, type, at: Date.now() });
     });
     const prepare = proto._preparePostDialogState;
     const wrapped = function (data) {
@@ -442,12 +468,18 @@ export class MagicManeuverPack {
 
   static #chargeBySpellLevel(state) {
     const id = state?.item?.flags?.[AM.ID]?.maneuverId;
-    if (!id || !MAGIC_MANEUVERS.find(m => m.id === id)?.costPerSpellLevel) return;
+    const def = id ? MAGIC_MANEUVERS.find(m => m.id === id) : null;
+    if (!def?.costPerSpellLevel) return;
+    const last = this.#lastSpell.get(state.actor?.uuid);
+    const level = last && Date.now() - last.at < this.#SPELL_WINDOW ? last.level : 0;
+    /* A die for each of the spell's levels, of the spell's own type */
+    if (def.roll && level) {
+      state.rolls = (state.rolls ?? []).map(roll => (roll?.type !== 'damage' ? roll
+        : new roll.constructor({ ...roll.toObject(), formula: `${level}d${def.roll.die}`, damageType: last.type ?? def.roll.damageType, label: '' }, { parent: roll.parent })));
+    }
     // A roll of one half (PartRolls) has no consumers left: nothing to charge
     const consumer = (state.consumers ?? []).find(c => c?.type === 'resource' && c?.resource === 'exertion');
     if (!consumer) return;
-    const last = this.#lastSpell.get(state.actor?.uuid);
-    const level = last && Date.now() - last.at < this.#SPELL_WINDOW ? last.level : 0;
     const name = state.item.name;
     if (!level) ui.notifications.warn(game.i18n.format('am.mm.no-spell', { name }));
     else {
@@ -488,6 +520,8 @@ export class MagicManeuverPack {
         else if (m.range && range?.range !== m.range) change[`${at}.ranges.${rangeId}.range`] = m.range;
         const [consumerId, consumer] = Object.entries(action.consumers ?? {}).find(([, c]) => c?.type === 'resource' && c?.resource === 'exertion') ?? [];
         if (consumerId && consumer.quantity !== m.cost) change[`${at}.consumers.${consumerId}.quantity`] = m.cost;
+        const rolls = Object.keys(action.rolls ?? {}).length ? null : this.#rolls(m);
+        if (rolls) change[`${at}.rolls`] = rolls;
       }
       if (!Object.keys(change).length) continue;
       updates.push({ _id: item.id, ...change });
@@ -495,6 +529,33 @@ export class MagicManeuverPack {
     }
     if (updates.length) await actor.updateEmbeddedDocuments('Item', updates);
     return names.map(n => `${n}: as the catalogue has it now`);
+  }
+
+  /**
+   * After a rebuild: the copies in the world that still say a rule the catalogue
+   * no longer has, and Residue learned before it rolled anything. Their text and
+   * rolls only, and only those: every other edit to a copy is its owner's.
+   */
+  static async #renewLearned() {
+    let n = 0;
+    for (const actor of game.actors ?? []) {
+      const updates = [];
+      for (const item of actor.items) {
+        const m = item.type === 'maneuver' ? MAGIC_MANEUVERS.find(x => x.id === item.flags?.[AM.ID]?.maneuverId) : null;
+        if (!m) continue;
+        const change = {}, old = this.#OLD_RULE[m.id];
+        if (old && (item._source.system?.description ?? '').includes(old)) change['system.description'] = this.#describe(m);
+        const [actionId, action] = Object.entries(item._source.system?.actions ?? {})[0] ?? [];
+        const rolls = actionId && !Object.keys(action.rolls ?? {}).length ? this.#rolls(m) : null;
+        if (rolls) change[`system.actions.${actionId}.rolls`] = rolls;
+        if (Object.keys(change).length) updates.push({ _id: item.id, ...change });
+      }
+      if (!updates.length) continue;
+      await actor.updateEmbeddedDocuments('Item', updates);
+      n += updates.length;
+    }
+    if (n) AM.log(3, `Magic maneuvers learned before the change: ${n} brought up to date`);
+    return n;
   }
 
   /** For the GM, once a session: the characters who learned magic maneuvers before this. */

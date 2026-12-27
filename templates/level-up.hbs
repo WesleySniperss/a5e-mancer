@@ -603,6 +603,9 @@
   {{#if maneuverInfo.newManeuversToLearn}}
     {{#each maneuverSections}}{{> am-maneuver-picker}}{{/each}}
   {{/if}}
+  {{#if maneuverInfo.magicLater}}
+    <p class="am-hint am-magic-later"><i class="fa-solid fa-hourglass-half"></i> {{localize 'am.maneuvers.magic-later' n=maneuverInfo.magicLater}}</p>
+  {{/if}}
 
   {{!-- Spells (multiclass) --}}
   {{#if spellInfo}}
@@ -1123,6 +1126,9 @@
         magic schools apart. See partial-maneuver-picker.hbs. --}}
   {{#if maneuverInfo.newManeuversToLearn}}
     {{#each maneuverSections}}{{> am-maneuver-picker}}{{/each}}
+  {{/if}}
+  {{#if maneuverInfo.magicLater}}
+    <p class="am-hint am-magic-later"><i class="fa-solid fa-hourglass-half"></i> {{localize 'am.maneuvers.magic-later' n=maneuverInfo.magicLater}}</p>
   {{/if}}
   </div>{{!-- /lu-current --}}
 

@@ -20,6 +20,13 @@ export function registerSettings() {
     name: 'am.settings.fall-back.name', hint: 'am.settings.fall-back.hint',
     scope: 'world', config: true, type: Boolean, default: true, requiresReload: true
   });
+  // Magic maneuvers on the card of the spell they fit, reactions as cards of their own (utils/magicCast.js)
+  game.settings.register(AM.ID, 'magicOffers', {
+    name: 'am.settings.magic-offers.name', hint: 'am.settings.magic-offers.hint',
+    scope: 'world', config: true, type: Boolean, default: true,
+    onChange: () => import('./utils/magicCast.js').then(m => m.MagicCast.refresh()).catch(err => AM.log(1, 'Magic maneuvers on cards:', err))
+  });
+
   // One-time world marker: the Fall Back master made in the world's House Rules folder (utils/houseRules.js)
   game.settings.register(AM.ID, 'fallBackSeeded', {
     scope: 'world', config: false, type: Number, default: 0

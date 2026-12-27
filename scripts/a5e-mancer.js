@@ -21,6 +21,7 @@ import { CardSummary } from './utils/cardSummary.js';
 import { SiteText } from './utils/siteText.js';
 import { ConditionAutomation } from './utils/conditionAutomation.js';
 import { ManeuverSaves } from './utils/maneuverSaves.js';
+import { MagicCast } from './utils/magicCast.js';
 import { FallBack } from './utils/fallBack.js';
 import { EffectKeys } from './utils/effectKeys.js';
 import { PressAttack } from './utils/pressAttack.js';
@@ -69,6 +70,8 @@ Hooks.on('init', () => {
   try { ConditionAutomation.install(); } catch (err) { console.error('a5e-mancer | condition automation:', err); }
   // Ice's and Psychic's disadvantage on the next save, on the creature the spell struck - see maneuverSaves.js
   try { ManeuverSaves.install(); } catch (err) { console.error('a5e-mancer | maneuver saves:', err); }
+  // Magic maneuvers offered on the spell's card, and run - see magicCast.js, magicEffects.js, magicDamage.js
+  try { MagicCast.install(); } catch (err) { console.error('a5e-mancer | magic maneuvers:', err); }
   // The table's Fall Back: from any melee attack; an attacker that follows is exposed - see fallBack.js
   try { FallBack.install(); } catch (err) { console.error('a5e-mancer | fall back:', err); }
   // Press the Attack: its die against the pressed creature, Exposed, ended by Fall Back - see pressAttack.js

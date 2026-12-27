@@ -274,7 +274,7 @@ export class WeaponSpells {
     }
     if (!choice.attack) return alone();
 
-    const rolled = await this.#rollWeapon(actor, choice, bonuses);
+    const rolled = await this.#rollWeapon(actor, choice, bonuses, merge ? spell : null);
     if (!rolled) return false;
     if (!merge) await spell.activate(actionId, { skipRollDialog: this.#canPay(actor, spell, actionId) });
     return true;
@@ -355,8 +355,10 @@ export class WeaponSpells {
    * character's damage bonuses for this one roll, and the bonuses ticked or
    * not as asked - a5e reads both as the roll is set up, at once, so they are
    * put back right after. Resolves once the weapon's card is in the chat.
+   * A cantrip that has no card but this one is named on it (flag weaponSpell),
+   * so the magic maneuvers that fit it can be offered there (MagicCast).
    */
-  static async #rollWeapon(actor, { attack, rollMode, spell, bonuses: chosen }, offered) {
+  static async #rollWeapon(actor, { attack, rollMode, spell, bonuses: chosen }, offered, cantrip = null) {
     const { item, actionId } = attack;
     // The weapon's compendium entry read now, not as it is activated: activate would wait for it,
     // and the bonuses put in below are there for an instant only
@@ -384,9 +386,11 @@ export class WeaponSpells {
     }
     const card = new Promise((resolve) => {
       let done = false;
-      const finish = (ok) => { if (done) return; done = true; Hooks.off('createChatMessage', hook); clearTimeout(limit); resolve(ok); };
+      const finish = (ok) => { if (done) return; done = true; Hooks.off('createChatMessage', hook); Hooks.off('preCreateChatMessage', named); clearTimeout(limit); resolve(ok); };
       const hook = (message) => { if (message?.system?.itemId === item.uuid) finish(true); };
+      const named = (message) => { if (cantrip && message?.system?.itemId === item.uuid) message.updateSource({ [`flags.${AM.ID}.weaponSpell`]: cantrip.uuid }); };
       Hooks.on('createChatMessage', hook);
+      Hooks.on('preCreateChatMessage', named);
       const limit = setTimeout(() => finish(false), 60 * 1000);
     });
     try {

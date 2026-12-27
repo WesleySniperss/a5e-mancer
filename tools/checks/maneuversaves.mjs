@@ -52,7 +52,7 @@ async function enter(b, user) {
   return false;
 }
 
-const gm = await openBrowser({ port: 9471 });
+const gm = await openBrowser({ port: 9471, gpu: true });
 let player = null;
 const timed = (b, expr, ms = 240000) => Promise.race([b.evaluate(expr),
   new Promise((_, rej) => setTimeout(() => rej(new Error('the page did not answer: ' + expr.trim().slice(0, 70))), ms))]);
@@ -167,7 +167,7 @@ try {
   })()`);
   check(setup.turn && setup.exertion > 0, 'set up: the caster\'s turn, exertion to spend', JSON.stringify({ turn: setup.turn, exertion: setup.exertion }));
 
-  player = await openBrowser({ port: 9472 });
+  player = await openBrowser({ port: 9472, gpu: true });
   if (!await enter(player, setup.player)) throw new Error('the player never got in');
   await player.sleep(3000);
   await pv(`(async () => {

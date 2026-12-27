@@ -868,7 +868,9 @@ the figures with the dice forced: a natural 20 and its damage, applied to a toke
 (16, not 8); a plain roll and its damage; a natural 1; a crit range of 19. Then it
 checks that the halves spend nothing and start no concentration, against the
 whole action, which does both. On 2.96.2 it fails 7 of 9. Point `--shots` at a
-directory to look at the cards.
+directory to look at the cards. Since 2026-12-27 also what helps an attack: a5e forgot
+Bless's d4 whenever no window came (`A5eFixes.attackBonuses`), so an attack is rolled
+both ways without one, with a d4 that is on by itself and a d6 that is not.
 
 ## `pressattack.mjs` — live, with the canvas
 
@@ -1031,6 +1033,34 @@ set of modules and an interface scheme: the user's own is `theme+yf`. The world'
 module setting is changed for a look and put back at the end; a run that is killed
 leaves it changed. What it found the first time: the footer of a small builder wider
 than its column, tables cut in descriptions, a grey button with a grey name on it.
+The row of magic maneuvers is drawn for ten minutes after its card: the check makes the
+newest spell a moment old in its own page, and says how many rows it measured.
+
+## `magicuse.mjs` — live, no canvas
+
+    node tools/checks/magicuse.mjs --url <a copy's url> --user <a GM's user id> [--say]
+
+Every magic maneuver used once by a 12th-level wizard who knows them all: a card comes
+and the exertion it names is spent. Then Steadfast: a failed save to concentrate waits
+for whoever knows it and can pay (ours ended the spell at once, so it could never be
+used), and ends the spell for anyone else. Last it lists the choices of schools with
+fewer maneuvers than a level gives, as a note until the catalogue fills them. The wizard
+needs its class: a5e works no exertion pool out for a character without one. Half a
+minute; `--say` prints each card's first words.
+
+## `magiccast.mjs` — live, a GM's client and a player's, with the canvas
+
+    node tools/checks/magiccast.mjs --url <a copy's url> --user <a GM's user id>
+
+The magic maneuvers as a table uses them (`MagicCast`, `MagicEffects`, `MagicDamage`,
+`MagicField`): a player casts plain spells of each type at creatures 5, 15 and 45 feet
+apart in an encounter, presses what the card offers, and the GM's client does it. It
+has what is offered and what is not, that the GM does not see a player's row, the
+choice between creatures, every mark and when it goes, damage pressed whole and by
+half, whom Foresight tells, the reactions that come by themselves, exertion too low,
+the setting off, a maneuver used from the sheet, and a level-up pick no open school can
+fill. `mc.d20(n, …)` makes every d20 show n, and saves roll without their window. Three to
+five minutes. Both browsers draw the map, so nothing heavy beside it.
 
 ## `chatcards.mjs` — live, no canvas
 
@@ -1042,3 +1072,5 @@ nodes and 631 KB for a card posted and updated twice (2026-12-27). `A5eFixes.cha
 takes a drawing down once its element has left the page. This has both sides of it:
 what was thrown away is emptied, and what somebody still has - the log, a message in a
 window of its own, one held outside the page - keeps its text and answers a click.
+It has the cards a5e drew blank as well: an effect since deleted, one kept as a bare id,
+and a card whose item is gone drawn twice at once.

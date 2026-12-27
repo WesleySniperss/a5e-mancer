@@ -12,6 +12,7 @@ import { LevelDownService } from '../utils/levelDownService.js';
 import { LevelHistory } from '../utils/levelHistory.js';
 import { PackFilter } from '../utils/packFilter.js';
 import { SiteText } from '../utils/siteText.js';
+import { MAGIC_MANEUVERS } from '../data/magicManeuvers.js';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -1356,7 +1357,8 @@ export class LevelUpDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     for (const [kind, k] of Object.entries(budget.kinds)) {
       // A kind this class does not learn is not reopened by a level in another class
       if (!k.levelling) continue;
-      kinds[kind] = { ...k, newToLearn: k.gained + replaced[kind] };
+      const take = kind === 'magic' ? this.#magicPicks(k) : { gained: k.gained, later: 0 };
+      kinds[kind] = { ...k, ...take, newToLearn: take.gained + replaced[kind] };
     }
     const list = Object.entries(kinds).map(([kind, k]) => ({ kind, ...k }));
     if (!list.length) return null;
@@ -1379,6 +1381,7 @@ export class LevelUpDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       gained: list.reduce((n, k) => n + k.gained, 0),
       newManeuversToLearn: list.reduce((n, k) => n + k.newToLearn, 0),
       maneuversKnown: list.reduce((n, k) => n + k.known, 0),
+      magicLater: kinds.magic?.later ?? 0,
       maxDegree: Math.max(...list.map(k => k.maxDegree)),
       degreeUnlocked: unlocked.length ? Math.max(...unlocked) : null,
       traditions: list.reduce((n, k) => n + k.traditionLimit, 0),
@@ -1391,6 +1394,29 @@ export class LevelUpDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     };
     this._maneuverBudget = info;
     return info;
+  }
+
+  /**
+   * How many magic maneuvers this level can teach, and how many wait. The open
+   * schools can hold fewer of the degrees a level allows than it owes (Dominion
+   * with any but Elements, at 4th): such a pick was offered with nothing to
+   * take, and gone at the next level. It waits for the next degree instead, and
+   * one that waited is offered with the level that can fill it.
+   */
+  #magicPicks(k) {
+    const mine = [...(this.actor?.items ?? [])].filter(i => i.type === 'maneuver' && isMagicSchool(i.system?.tradition ?? ''));
+    const names = new Set(mine.map(i => i.name.trim().toLowerCase()));
+    const waited = mine.length ? Math.max(0, k.known - k.gained - mine.length) : 0;
+    const left = {};
+    for (const m of MAGIC_MANEUVERS) {
+      if (m.degree <= k.maxDegree && !names.has(m.name.toLowerCase())) left[m.school] = (left[m.school] ?? 0) + 1;
+    }
+    const open = LevelUpDialog.#openTraditions(this).filter(t => isMagicSchool(t));
+    const more = Object.entries(left).filter(([school]) => !open.includes(school)).map(([, n]) => n)
+      .sort((a, b) => b - a).slice(0, Math.max(0, k.traditionLimit - open.length));
+    const there = [...open.map(school => left[school] ?? 0), ...more].reduce((a, b) => a + b, 0);
+    const owed = k.gained + waited;
+    return { gained: Math.min(owed, there), later: Math.max(0, owed - there) };
   }
 
   /**

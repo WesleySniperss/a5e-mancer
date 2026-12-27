@@ -236,11 +236,14 @@ const PARTS = {
   async cards(look, { run, shot, report }) {
   /* ── the chat cards: one of each kind the world has ── */
   const kinds = await run(`ui.sidebar?.expand?.(); ui.sidebar?.changeTab?.('chat', 'primary'); await wait(500); const log = document.querySelector('.chat-scroll > .chat-log') ?? document.querySelector('.chat-log'); const by = {};
+    /* a spell's row of magic maneuvers is drawn for ten minutes: here, in this page only, the newest spell is a moment old again */
+    const cast = game.messages.contents.filter(m => m.flags?.['a5e-mancer']?.cast), late = Date.now() - 1000 - (cast.at(-1)?.timestamp ?? 0); for (const m of cast) m.updateSource({ timestamp: m.timestamp + late });
     for (const m of game.messages.contents.slice().reverse()) { if (!/^(item|roll|abilityCheck|hitDice|rest|.*)$/.test(m.type) || (m.type === 'base' && !m.flags?.['a5e-mancer'])) continue; let item = null; try { item = m.system?.itemId ? fromUuidSync(m.system.itemId) : null; } catch {} const rolls = (m.system?.rollData ?? []).map(r => r.type).sort().join('+');
       const k = [m.type, m.system?.rollType ?? '', item?.type ?? '', rolls, Object.keys(m.flags?.['a5e-mancer'] ?? {}).sort().join('+'), m.whisper?.length ? 'whisper' : ''].join('/'); if ((by[k] ??= []).length < 2) by[k].push(m); }
     const list = Object.values(by).flat().slice(0, 70); [...log.children].forEach(c => c.style.display = 'none'); D.log = log; D.cards = [];
     for (const m of list) { let el; try { el = await m.renderHTML(); } catch { continue; } el.classList.add('am-probe-card'); log.append(el); D.cards.push(el); }
-    await wait(1500); return [Object.keys(by).length, D.cards.length];`);
+    await wait(1500); const has = (q) => D.log.querySelectorAll('.am-probe-card ' + q).length; return [Object.keys(by).length, D.cards.length, has('.am-magic-row') + ' rows of magic maneuvers with ' + has('.am-magic-row .am-magic-chip') + ' chips, ' + has('.am-magic-done') + ' parts done, ' + has('.am-spell-conditions') + ' rows of any kind'];`);
+  console.log(`        ${kinds[2]}`);
   await run(`for (const c of D.cards) { c.querySelectorAll('.collapsed, [class*="summary"]').forEach(() => {}); } const f = {}; for (const c of D.cards) { const kind = 'card'; for (const found of [D.audit(c, kind)]) for (const [k, v] of Object.entries(found)) (D.all[k] ??= { ...v, n: 0, at: [kind] }).n += v.n; } D.places = D.cards.length; return 1;`);
   await run(`for (const c of D.cards.slice(0, 25)) { const f = await D.presses(c); for (const [k, v] of Object.entries(f)) (D.all[k] ??= { ...v, n: 0, at: ['card'] }).n += v.n; } return 1;`);
   await run(`D.log.closest('.chat-scroll')?.scrollTo(0, 0); D.cards[0]?.scrollIntoView({ block: 'start' }); await wait(300); return 1;`); await shot(`${look}-chat`);

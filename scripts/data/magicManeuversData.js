@@ -66,10 +66,13 @@ export const MM_PROGRESSION = [
  *   activation  when it is used: 'damage' (as a spell or cantrip deals its damage),
  *               'cast' (as part of casting), 'miss' (when the spell misses or its
  *               target succeeds on the save), 'readyEnd' (when a readied spell is let
- *               go), 'bonusAction', 'reaction', 'special'
+ *               go), 'hit' (when the spell hits, or its target fails the save),
+ *               'bonusAction', 'reaction', 'special'
  *   flavor      the narrative first paragraph of the description
  *   reactionTrigger  for a reaction, the trigger a5e shows on the action:
  *               "Reaction (When ...)", as its own maneuvers do
+ *   roll        a maneuver with an attack and damage of its own: the attack, the die, and
+ *               the type when its spell dealt none (Residue)
  *   consumesState  true for the shared "next attack on the target" state; false
  *               when the maneuver carries a duration of its own
  */
@@ -103,7 +106,7 @@ export const MAGIC_MANEUVERS = [
   { id: 'poison', name: 'Poison', school: 'stykhia', degree: 3, cost: 3,
     trigger: 'damageType', damageType: 'poison', activation: 'damage', consumesState: false,
     flavor: `Venom-weavers do not hurry. Their magic seeps into the blood and smoulders there, sapping strength a little more with every heartbeat, until the body either burns it out or gives in.`,
-    effect: `When you deal poison damage to a creature with a spell or cantrip, you can use this maneuver as the damage is dealt. The venom lingers for up to 1 minute. At the start of each of its turns, the creature makes a saving throw against your maneuver DC, using the ability the spell calls for. On a failure, it takes a -1 penalty to its d20 rolls, and the penalty grows by 1 with each further failure. On a success, the effect and the penalty end.` },
+    effect: `When you deal poison damage to a creature with a spell or cantrip, you can use this maneuver as the damage is dealt. The venom lingers for up to 1 minute, and while it does, the creature subtracts 1d4 from its d20 rolls. At the start of each of its turns, it makes a saving throw against your spell save DC, using the ability the spell calls for, or Constitution if it calls for none. On a failure, the die grows to 1d6, and on a second failure to 1d8. On a success, the venom ends.` },
 
   /* ── Essence ──────────────────────────────────────────── */
   { id: 'force', name: 'Force', school: 'esentsia', degree: 1, cost: 1,
@@ -134,6 +137,7 @@ export const MAGIC_MANEUVERS = [
      costPerSpellLevel has the card charge the rest (MagicManeuverPack). */
   { id: 'residue', name: 'Residue', school: 'esentsia', degree: 2, cost: 1, costPerSpellLevel: true,
     trigger: 'recentSpell', activation: 'bonusAction', consumesState: false,
+    range: 60, roll: { attackType: 'rangedSpellAttack', die: 8, damageType: 'force' },
     flavor: `Every spell leaves something behind: a charge in the air that fades within a breath. Battle-mages learn to catch it before it goes and hurl it after the first blow, so that one working strikes twice.`,
     effect: `If you have cast a spell of 1st level or higher since the end of your previous turn, you can use a bonus action to release what it left behind, spending exertion equal to the level at which you cast that spell. Make a ranged spell attack against one creature you can see within 60 feet of you. On a hit, the creature takes 1d8 damage for each level at which you cast that spell, of a type that spell dealt, or force damage if it dealt none.` },
 
@@ -173,6 +177,11 @@ export const MAGIC_MANEUVERS = [
     flavor: `Magic of a single school rings like a struck bell, and a second strike lands before the first has fallen silent. Casters who work in concert learn to layer their spells until the echoes overwhelm whatever defenses remain.`,
     effect: `When you cast a spell or cantrip that forces a saving throw, you can use this maneuver as part of casting it. A creature makes that saving throw with disadvantage if a spell or cantrip of the same school was already cast at it earlier this round.` },
 
+  { id: 'exchange', name: 'Exchange', school: 'probiy', degree: 3, cost: 3,
+    trigger: 'hitOrFail', activation: 'hit', consumesState: false,
+    flavor: `Whoever steps through a breach must leave something in their place. The spell lands, the world blinks, and the mage is standing where the enemy stood, while the enemy stares at the friends the mage has just left behind.`,
+    effect: `When your spell attack hits a creature, or a creature fails its saving throw against a spell or cantrip you cast, you can use this maneuver at that moment. You and the creature swap places. This movement doesn't provoke opportunity attacks.` },
+
   /* ── Dominion ─────────────────────────────────────────── */
   { id: 'suggestion', name: 'Suggestion', school: 'vlada', degree: 1, cost: 2,
     trigger: 'enchantment', activation: 'cast', consumesState: false,
@@ -200,13 +209,18 @@ export const MAGIC_MANEUVERS = [
   { id: 'cleansing', name: 'Cleansing', school: 'vlada', degree: 2, cost: 2,
     trigger: 'healing', activation: 'cast', consumesState: false,
     flavor: `Where healing flows strongest, corruption has nothing to cling to. The same grace that closes wounds burns away poisons, curses, and lingering ills, and the more complete the mending, the faster the taint flees.`,
-    effect: `When you cast a spell or cantrip that restores hit points, you can use this maneuver as part of casting it. Choose one negative condition or effect on the target. Its remaining duration is reduced by 1 round for each healing die that rolled its highest number.` },
+    effect: `When you cast a spell or cantrip that restores hit points, you can use this maneuver as part of casting it. Choose one negative condition or effect on the target. Its remaining duration is reduced by 1 round for each healing die you rolled.` },
 
   /* ── Hold ─────────────────────────────────────────────── */
   { id: 'recall', name: 'Recall', school: 'utrymannia', degree: 1, cost: 1,
     trigger: 'readiedSpell', activation: 'readyEnd', consumesState: false,
     flavor: `A readied spell is a drawn bowstring, and a careless mage either lets the arrow fly or lets it fall. The disciplined call their magic back to themselves instead, unspent, to be shaped again when the moment is right.`,
     effect: `When you let a spell or cantrip you have readied go without releasing it, you can use this maneuver at that moment. The spell ends without effect, and the spell slot you spent to ready it is not expended.` },
+
+  { id: 'stay', name: 'Stay', school: 'utrymannia', degree: 1, cost: 1,
+    trigger: 'damagingSpell', activation: 'damage', consumesState: false,
+    flavor: `The oldest binding has no chains in it. The caster leaves the bite of the spell in the wound and speaks a single word over it, and a creature that takes a step after that feels the wound open all over again.`,
+    effect: `When you deal damage to a creature with a spell or cantrip, you can use this maneuver as the damage is dealt. Until the start of your next turn, the first time the creature willingly moves, it takes half that damage again, of the same type.` },
 
   { id: 'harvest', name: 'Harvest', school: 'utrymannia', degree: 2, cost: 1,
     trigger: 'onKill', activation: 'reaction', reactionTrigger: 'When your spell or cantrip reduces a hostile creature to 0 hit points', consumesState: false,

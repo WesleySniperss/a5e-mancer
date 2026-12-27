@@ -293,8 +293,18 @@ export class ConditionAutomation {
     try {
       if (save.kind === 'concentration') {
         if (!passed && actor.statuses?.has('concentration')) {
-          await actor.toggleStatusEffect('concentration', { active: false });
-          await this.#note(actor, `${this.#esc(actor.name)} loses concentration (${total} against DC ${save.dc}).`);
+          /* Steadfast, a magic maneuver, is a reaction to this very failure: ended here at once,
+             there was nothing left for it to hold (2026-12-27). Who can still use it is asked. */
+          const steadfast = this.#steadfastOf(actor);
+          if (steadfast) {
+            /* With the buttons switched off (magicOffers) it says what to do by hand */
+            const byHand = this.on('magicOffers') ? '' : ' ' + game.i18n.localize('am.steadfast.by-hand');
+            await this.#note(actor, game.i18n.format('am.steadfast.ask', { name: this.#esc(actor.name), total, dc: save.dc, cost: steadfast.system.exertionCost, maneuver: this.#esc(steadfast.name) }) + byHand,
+              { magicAsk: { id: 'steadfast', item: steadfast.uuid, caster: actor.uuid } });
+          } else {
+            await actor.toggleStatusEffect('concentration', { active: false });
+            await this.#note(actor, `${this.#esc(actor.name)} loses concentration (${total} against DC ${save.dc}).`);
+          }
         }
       } else if (save.kind === 'prompt') {
         if (this.on('autoSaveEffects')) await this.#applyEffects(actor, save, total, passed);
@@ -310,6 +320,12 @@ export class ConditionAutomation {
     } catch (err) {
       AM.log(1, 'Condition automation failed on a save:', err);
     }
+  }
+
+  /** The Steadfast this creature knows and has the exertion for, or null */
+  static #steadfastOf(actor) {
+    const item = actor.items?.find?.(i => i.flags?.[AM.ID]?.maneuverId === 'steadfast');
+    return item && Number(actor.system?.attributes?.exertion?.current) >= Number(item.system?.exertionCost) ? item : null;
   }
 
   /**
@@ -342,11 +358,12 @@ export class ConditionAutomation {
     }
   }
 
-  static async #note(actor, html) {
+  static async #note(actor, html, flags = null) {
     return ChatMessage.create({
       content: `<p class="am-condition-note">${html}</p>`,
       speaker: ChatMessage.getSpeaker({ actor }),
-      style: CONST.CHAT_MESSAGE_STYLES.OTHER
+      style: CONST.CHAT_MESSAGE_STYLES.OTHER,
+      ...(flags ? { flags: { [AM.ID]: flags } } : {})
     });
   }
 
@@ -492,7 +509,8 @@ export class ConditionAutomation {
   static async #offerSaves(actor, timing) {
     if (!actor) return;
     for (const effect of actor.effects) {
-      if (effect.disabled || !effect.origin) continue;
+      // A magic maneuver's mark (Poison) has its own save and its own answer to it - see MagicEffects
+      if (effect.disabled || !effect.origin || effect.flags?.[AM.ID]?.magicMark) continue;
       const item = await fromUuid(effect.origin).catch(() => null);
       if (!item || item.documentName !== 'Item') continue;
       // put on by the creature's own item (a spell's effect on its caster): the repeat save is a target's

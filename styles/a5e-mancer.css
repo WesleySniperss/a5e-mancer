@@ -3622,6 +3622,48 @@ button.lu-levels-title {
     flex: 0 0 18px;
 }
 
+/* Magic maneuvers on a spell's card (utils/magicCast.js): the label on a line of
+   its own above the buttons, and on each what it costs */
+.chat-message .am-magic-row .am-spell-conditions__label {
+    flex: 1 0 100%;
+}
+
+.chat-message .am-magic-chip > i:first-child {
+    width: 18px;
+    text-align: center;
+}
+
+.chat-message .am-magic-cost {
+    margin-inline-start: 1px;
+    padding-inline-start: 6px;
+    border-inline-start: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+    line-height: 14px;
+}
+
+.chat-message .am-magic-half {
+    padding-inline-start: 10px;
+}
+
+.chat-message .am-magic-price {
+    opacity: 0.8;
+}
+
+.chat-message .am-magic-done {
+    font-size: max(12px, 0.85em);
+    line-height: 26px;
+}
+
+.chat-message .am-magic-row .am-magic-chip {
+    font-size: max(12px, 0.85em);
+}
+
+/* the damage and its half stay on one line: whose half it is must be plain */
+.chat-message .am-magic-pair {
+    display: inline-flex;
+    flex: 0 1 auto;
+    gap: 4px;
+}
+
 /* Ability score changes, whispered to the GM (utils/abilityWatch.js). */
 .chat-message .am-ability-watch ul {
     margin: 2px 0 4px;

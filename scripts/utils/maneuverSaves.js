@@ -33,9 +33,14 @@ import { SpellConditions } from './spellConditions.js';
  * those abilities spends it. Not `flags.a5e.effects.rollMode.*`, the keys a5e's
  * own conditions still use: a5e 1.5.1 reads them nowhere (a restrained
  * creature's Dexterity save rolled one d20).
+ *
+ * Ice has a second half: the next attack against the creature counts it as
+ * vulnerable to bludgeoning damage. The same effect carries that as a mark
+ * (MagicDamage reads it; 2026-12-27), and each half is spent on its own: the
+ * effect goes with the last of them.
  */
 const SAVES = {
-  ice:     { abilities: ['str', 'dex', 'con'], damageType: 'cold' },
+  ice:     { abilities: ['str', 'dex', 'con'], damageType: 'cold', weak: 'bludgeoning' },
   psychic: { abilities: ['int', 'wis', 'cha'], damageType: 'psychic' }
 };
 
@@ -45,6 +50,7 @@ export class ManeuverSaves {
   static STRUCK = 'struck';
   static CARD = 'maneuverOn';
   static ASK = 'maneuverSaveAsk';
+  static MARK = 'magicMark';      // MagicDamage's: what an attack takes with it
   static LOOK_BACK_MS = 10 * 60 * 1000;
 
   static #on() {
@@ -165,7 +171,7 @@ export class ManeuverSaves {
   }
 
   /** The disadvantage on a creature; one it has already from this maneuver is put on afresh */
-  static async give(item, id, actor) {
+  static async give(item, id, actor, card = null) {
     const def = SAVES[id];
     if (!def || !actor) return false;
     const old = this.#ours(actor, id);
@@ -179,6 +185,11 @@ export class ManeuverSaves {
       system: { changes: def.abilities.map(a => ({ key: `system.abilities.${a}.save.rollMode`, type: 'add', value: -1, phase: 'initial' })) },
       flags: { [AM.ID]: { [this.FLAG]: { id, abilities: def.abilities, caster: item?.actor?.uuid ?? null } } }
     };
+    if (def.weak) {
+      const type = game.i18n.localize(CONFIG.A5E?.damageTypes?.[def.weak] ?? def.weak).toLowerCase();
+      data.description += `<p>The next attack against it deals double ${this.#esc(type)} damage.</p>`;
+      data.flags[AM.ID][this.MARK] = { id, weak: def.weak, attack: true, caster: item?.actor?.uuid ?? null, card };
+    }
     const time = SpellConditions.timing('yoursEnd', item, actor);
     if (time) {
       data.duration = time.duration;
@@ -238,7 +249,10 @@ export class ManeuverSaves {
     if (!ability) return;
     const spent = actor.effects.filter(e => (e.flags?.[AM.ID]?.[this.FLAG]?.abilities ?? []).includes(ability));
     if (!spent.length) return;
-    await actor.deleteEmbeddedDocuments('ActiveEffect', spent.map(e => e.id));
+    /* One an attack can still use (Ice) stays for that attack, its disadvantage gone */
+    const half = spent.filter(e => e.flags[AM.ID][this.MARK]), whole = spent.filter(e => !half.includes(e));
+    if (whole.length) await actor.deleteEmbeddedDocuments('ActiveEffect', whole.map(e => e.id));
+    if (half.length) await actor.updateEmbeddedDocuments('ActiveEffect', half.map(e => ({ _id: e.id, 'system.changes': [], [`flags.${AM.ID}.-=${this.FLAG}`]: null })));
     const name = game.i18n.localize(CONFIG.A5E?.abilities?.[ability] ?? ability);
     await ChatMessage.create({
       content: `<p class="am-condition-note">${this.#esc(actor.name)} made its ${this.#esc(name)} save with disadvantage: ${spent.map(e => `<strong>${this.#esc(e.name)}</strong>`).join(', ')} spent.</p>`,

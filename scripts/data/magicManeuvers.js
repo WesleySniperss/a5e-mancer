@@ -112,7 +112,10 @@ export class MagicManeuvers {
    *
    * @param {object} maneuver
    * @param {object} spell  { damageTypes: string[], heals, isAttack, range,
-   *                          shape, school, level, dealsDamage }
+   *                          shape, school, level, dealsDamage, forcesSave,
+   *                          halfOnSave, targets, unseen, readied, canMiss }.
+   *                          isAttack is a spell attack; canMiss, any attack
+   *                          the spell makes, with a weapon too
    */
   static matchesSpell(maneuver, spell = {}) {
     if (!maneuver) return false;
@@ -125,29 +128,34 @@ export class MagicManeuvers {
 
       case 'healing':       return !!spell.heals;
       case 'spellAttack':   return !!spell.isAttack;
-      case 'damagingSpell': return !!spell.dealsDamage || dmg.length > 0;
+      // Pressure is for a spell that came to nothing: one that deals half on a success already has
+      case 'damagingSpell': return (!!spell.dealsDamage || dmg.length > 0)
+        && (maneuver.activation !== 'miss' || !!(spell.canMiss ?? spell.isAttack) || (!!spell.forcesSave && !spell.halfOnSave));
+      case 'hitOrFail':     return !!spell.isAttack || !!spell.forcesSave;
+      case 'recentSpell':   return Number(spell.level ?? 0) >= 1;
+      case 'multiTarget':   return Number(spell.targets ?? 0) >= 2;
       case 'touchRange':    return String(spell.range ?? '').toLowerCase() === 'touch';
       case 'lineOrRay':     return ['line', 'ray'].includes(String(spell.shape ?? '').toLowerCase());
       case 'enchantment':   return String(spell.school ?? '').toLowerCase() === 'enchantment';
 
       // Offered whenever the cast makes the target roll a save. The rest of
       // Resonance's condition — that the same school already landed on this
-      // target this round — is table state no picker can see, so it lives in
-      // the effect text, the way Fire's "already taken fire damage" does.
-      // `forcesSave` is not yet part of the spell shape this receives; until it
-      // is, fall back to any spell that is not a plain attack roll.
-      case 'savingThrow':   return spell.forcesSave ?? !spell.isAttack;
+      // target this round — is read from the chat's cards (MagicEffects.echoes),
+      // the way Fire's "already taken fire damage" is from the creature.
+      case 'savingThrow':   return !!spell.forcesSave;
 
       case 'any':           return true;
 
-      // Not driven by the caster's own spell shape — these fire on their event
+      // Read from the table by MagicCast: a target that is invisible or a caster
+      // that is blinded, the Ready action used for this spell
+      case 'unseenTarget':  return !!spell.unseen;
+      case 'readiedSpell':  return !!spell.readied;
+
+      // Not driven by the caster's own spell — these come at their event
       case 'enemyCast':
       case 'onKill':
       case 'shield':
       case 'concentration':
-      case 'readiedSpell':
-      // Whether the target can be seen is table state, not the spell's shape
-      case 'unseenTarget':
         return false;
 
       default: return false;
