@@ -1,0 +1,290 @@
+/* Can everything be read and pressed? The builder, the level-up window, the
+ * three pickers and the chat cards, in real Foundry, look after look.
+ *
+ * Asked for with the Material look (2026-12-27: "check once more for bugs ...
+ * and readability"). Walks every step and mode and asks of each:
+ *   - contrast: text 4.5:1 against what is behind it (3:1 when large, and for
+ *     icons), with opacity counted in; what is switched off is let be at 2:1;
+ *   - no text cut by its box, nothing past the edge of the window;
+ *   - a press in the middle of a button lands on that button;
+ *   - no text under 11px.
+ *
+ * A look is a set of modules and an interface scheme: the user's own (the
+ * Carolingian theme, with Your Flavor on the cards), each of those alone, and
+ * neither. The world's module setting is changed for it and put back.
+ *
+ * About two and a half minutes a look with one GM. A user can be in the world
+ * once at a time, so with a second GM given the parts go side by side and a
+ * look takes about half that. More than two and the browsers only wait for the
+ * processor.
+ *
+ *   node tools/checks/design.mjs --url <a copy's url> --user <a GM's user id>[,<another>]
+ *        [--looks theme+yf,theme,plain,plain-light,theme-light]
+ *        [--parts builder,levelup,pickers,cards] [--shots <folder>]
+ */
+import { writeFileSync, mkdirSync } from 'fs';
+import { openBrowser } from './lib/cdp.mjs';
+
+const arg = (name, fallback) => {
+  const i = process.argv.indexOf('--' + name);
+  return i > 0 ? process.argv[i + 1] : fallback;
+};
+const BASE = arg('url', 'http://localhost:30011');
+const USERS = arg('user', '').split(',').filter(Boolean);
+const SHOTS = arg('shots', null);
+const LOOKS = {
+  'theme+yf':    { 'crlngn-ui': true,  'your-flavor': true,  scheme: 'dark' },
+  'theme':       { 'crlngn-ui': true,  'your-flavor': false, scheme: 'dark' },
+  'plain':       { 'crlngn-ui': false, 'your-flavor': false, scheme: 'dark' },
+  'plain-light': { 'crlngn-ui': false, 'your-flavor': false, scheme: 'light' },
+  'theme-light': { 'crlngn-ui': true,  'your-flavor': false, scheme: 'light' }
+};
+const looks = arg('looks', 'theme+yf,plain').split(',').filter(l => LOOKS[l]);
+const wanted = arg('parts', 'builder,levelup,pickers,cards').split(',');
+const Q = JSON.stringify;
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+
+let failures = 0, passes = 0;
+const check = (ok, label, detail) => {
+  ok ? passes++ : failures++;
+  console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${label}`);
+  if (!ok) for (const d of detail ?? []) console.log(`          ${d}`);
+};
+
+/* A browser with a GM of its own, and what is asked of its page */
+const session = async (user, port) => {
+  const b = await openBrowser({ port, width: 1500, height: 950 });
+  const ev = (expr, ms = 180000) => Promise.race([b.evaluate(expr),
+    new Promise((_, rej) => setTimeout(() => rej(new Error('the page did not answer: ' + expr.trim().slice(0, 90))), ms))]);
+  const run = (body) => ev(`(async () => { const D = window.__d, wait = D.wait; ${body} })()`);
+  const shot = async (name) => {
+    if (!SHOTS) return;
+    const r = await b.send('Page.captureScreenshot', { format: 'png' });
+    writeFileSync(`${SHOTS}/${name}.png`, Buffer.from(r.data, 'base64'));
+  };
+  const enter = async (scheme) => {
+    await b.send('Page.navigate', { url: `${BASE}/join` });
+    await b.sleep(1500);
+    await b.evaluate(`fetch('/join', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'join', userid: ${Q(user)}, userId: ${Q(user)}, password: '' }) }).then(r => r.status)`);
+    /* The interface scheme is this browser's own: set here, the page comes up in it */
+    await b.evaluate(`(() => { localStorage.setItem('core.noCanvas', 'true'); const u = JSON.parse(localStorage.getItem('core.uiConfig') ?? '{}');
+      if (${Q(scheme ?? '')}) { u.colorScheme = { applications: ${Q(scheme ?? '')}, interface: ${Q(scheme ?? '')} }; localStorage.setItem('core.uiConfig', JSON.stringify(u)); } })()`);
+    await b.send('Page.navigate', { url: `${BASE}/game` });
+    for (let i = 0; i < 600; i++) { await b.sleep(500); try { if (await b.evaluate('!!(window.game?.ready && globalThis.a5eMancer)')) { await b.sleep(3000); return; } } catch {} }
+    throw new Error('the world never came up');
+  };
+  const report = async (look, what) => {
+    const { n, l } = await run('return D.take();');
+    for (const [kind, says] of Object.entries(REPORT)) {
+      const of = l.filter(([k]) => k.startsWith(kind + ' |'));
+      if (!of.length && !['pale', 'cut', 'covered'].includes(kind)) continue;
+      check(!of.length, `${look}, ${what} (${n} views): ${says}`, of.sort((x, y) => y[1] - x[1]).slice(0, 14).map(([k, c, about, at]) => `${c}× ${k.slice(kind.length + 3)}: ${about}  [${at}]`));
+    }
+  };
+  return { b, ev, run, shot, enter, report };
+};
+
+/* In the page: what is wrong with what is on the screen inside `root` */
+const TOOLS = `(() => {
+  const wait = (ms) => new Promise(r => setTimeout(r, ms));
+  const until = async (f, ms = 20000) => { const t = Date.now(); while (Date.now() - t < ms) { try { const v = await f(); if (v) return v; } catch {} await wait(60); } return false; };
+  const cx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true }), seen = {};
+  const rgb = (s) => seen[s] ??= (() => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = s; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; })();
+  const over = (a, c, k = 1) => [0, 1, 2].map(i => a[i] * a[3] * k + c[i] * (1 - a[3] * k)).concat(1);
+  const lum = (c) => { const f = c.slice(0, 3).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * f[0] + .7152 * f[1] + .0722 * f[2]; };
+  const ratio = (x, y) => { const a = lum(x), c = lum(y); return (Math.max(a, c) + .05) / (Math.min(a, c) + .05); };
+  const nameOf = (e) => e.tagName.toLowerCase() + '.' + String(e.className?.baseVal ?? e.className).split(' ').filter(Boolean).slice(0, 2).join('.');
+  /* The colours an element's text has behind it, and how faded it is */
+  const paint = (e) => {
+    const st = []; let fade = 1, picture = false;
+    for (let p = e; p; p = p.parentElement) {
+      const s = getComputedStyle(p), c = rgb(s.backgroundColor);
+      if (/url/.test(s.backgroundImage) || (/gradient/.test(s.backgroundImage) && c[3] < .99)) picture = true;
+      st.push([c, fade]);
+      if (c[3] >= .99 && +s.opacity >= .99) break;
+      fade *= +s.opacity;
+    }
+    let bg = matchMedia('(prefers-color-scheme: light)').matches && document.body.classList.contains('theme-light') ? [240, 238, 232, 1] : [20, 18, 24, 1];
+    for (const [c] of st.reverse()) if (c[3]) bg = over(c, bg);
+    return { bg, fade, picture };
+  };
+  const off = (e) => !!e.closest(':disabled, .am-step-na, .am-already-known, .am-badge-already, [aria-disabled="true"], .lu-build-future, .disabled');
+  const audit = (root, where) => {
+    const found = {}; const add = (kind, e, about) => { const k = kind + ' | ' + nameOf(e) + ' in ' + nameOf(e.parentElement ?? e); (found[k] ??= { n: 0, about, where }).n++; };
+    const box = root.getBoundingClientRect();
+    for (const e of root.querySelectorAll('*')) {
+      if (!e.getClientRects().length) continue;
+      const cs = getComputedStyle(e); if (cs.visibility === 'hidden') continue;
+      if (e.matches('.message-timestamp')) continue;   // Foundry's own, on every card
+      const own = [...e.childNodes].filter(n => n.nodeType === 3 && n.data.trim());
+      const icon = !own.length && e.tagName === 'I' && /\\bfa-/.test(e.className);
+      if (!own.length && !icon) continue;
+      const { bg, fade, picture } = paint(e);
+      if (fade < .05) continue;
+      const size = parseFloat(cs.fontSize), large = size >= 24 || (size >= 18.6 && +cs.fontWeight >= 700);
+      const r = ratio(over(rgb(cs.color), bg, fade), bg), need = off(e) ? 2 : icon || large ? 3 : 4.5;
+      const words = own.map(n => n.data.trim()).join(' ').slice(0, 36);
+      if (r < need - .05 && !picture) add('pale', e, r.toFixed(1) + ':1 ' + cs.color + ' on ' + bg.slice(0, 3).map(Math.round).join(',') + ' "' + words + '"');
+      if (!own.length) continue;
+      if (size < 10.9) add('small', e, size.toFixed(1) + 'px "' + words + '"');
+      /* Cut: the words reach past a box that hides what is outside it */
+      const range = document.createRange(); range.selectNodeContents(own[0]); const t = range.getBoundingClientRect();
+      if (!t.width) continue;
+      for (let p = e; p && p !== root.parentElement; p = p.parentElement) {
+        const s = getComputedStyle(p), pb = p.getBoundingClientRect();
+        const hideX = /hidden|clip/.test(s.overflowX), hideY = /hidden|clip/.test(s.overflowY);
+        if (/auto|scroll/.test(s.overflowY + s.overflowX) || pb.height < 4) break;   // it scrolls, or is folded away on purpose
+        if (hideX && (t.right > pb.right + 2 || t.left < pb.left - 2) && s.textOverflow !== 'ellipsis') { add('cut', e, 'by ' + nameOf(p) + ' "' + words + '"'); break; }
+        if (hideY && (t.bottom > pb.bottom + 3 || t.top < pb.top - 3) && s.webkitLineClamp === 'none') { add('cut', e, 'height, by ' + nameOf(p) + ' "' + words + '"'); break; }
+      }
+      if (t.right > box.right + 2 || t.left < box.left - 2) { let scrolls = false; for (let p = e; p && p !== root; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowX) && p.scrollWidth > p.clientWidth) scrolls = true; if (!scrolls) add('outside', e, Math.round(t.left - box.left) + '..' + Math.round(t.right - box.left) + ' of ' + Math.round(box.width) + ' "' + words + '"'); }
+    }
+    return found;
+  };
+  /* A press in the middle of every control, in view */
+  const presses = async (root) => {
+    const found = {}; const scrollers = new Map(); ui.notifications.clear(); await wait(60);
+    for (const e of root.querySelectorAll('button, input, select, textarea, a[data-action], [data-action].am-card, .am-card, .am-maneuver-card, .am-spell-card')) {
+      if (!e.getClientRects().length || e.type === 'hidden') continue;
+      const cs = getComputedStyle(e); if (cs.visibility === 'hidden' || cs.pointerEvents === 'none' || +cs.opacity < .05) continue;
+      for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (p.scrollHeight > p.clientHeight + 1 && !scrollers.has(p)) scrollers.set(p, p.scrollTop);
+      e.scrollIntoView({ block: 'center', inline: 'nearest' });
+      const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
+      const x = r.left + r.width / 2, y = r.top + r.height / 2; if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) { (found['off the screen | ' + nameOf(e)] ??= { n: 0, about: Math.round(x) + ',' + Math.round(y) }).n++; continue; }
+      const hit = document.elementFromPoint(x, y);
+      if (hit && (hit === e || e.contains(hit) || hit.contains(e) && hit.matches('label, .am-card, button') || hit.closest('label')?.contains(e) || e.closest('label')?.contains(hit))) continue;
+      (found['covered | ' + nameOf(e)] ??= { n: 0, about: 'by ' + (hit ? nameOf(hit) : 'nothing') + ' "' + (e.textContent.trim() || e.name || e.placeholder || '').slice(0, 30) + '"' }).n++;
+    }
+    for (const [p, top] of scrollers) p.scrollTop = top;
+    return found;
+  };
+  const quiet = async () => {
+    for (const w of [...foundry.applications.instances.values()]) if (w.hasFrame) await Promise.race([w.close({ animate: false }).catch(() => {}), wait(400)]);
+    for (const w of Object.values(ui.windows)) await Promise.race([w.close({ animate: false }), wait(400)]);
+    ui.notifications.clear(); document.querySelectorAll('dialog[open]').forEach(d => d.close());
+  };
+  const D = window.__d = { wait, until, audit, presses, quiet, all: {}, places: 0 };
+  /* Audited, scrolled to the bottom and audited again: what is below counts too */
+  D.look = async (root, where) => {
+    root = typeof root === 'string' ? document.querySelector(root) : root;
+    if (!root) { D.all['missing | ' + where] = { n: 1, about: 'no such window', where }; return; }
+    await wait(250); D.places++;
+    for (const found of [audit(root, where), await presses(root)]) for (const [k, v] of Object.entries(found)) { v.where ??= where; (D.all[k] ??= { ...v, n: 0, at: [] }).n += v.n; if (!D.all[k].at.includes(where)) D.all[k].at.push(where); }
+  };
+  D.take = () => { const l = Object.entries(D.all).map(([k, v]) => [k, v.n, v.about, (v.at ?? []).slice(0, 3).join('; ')]); const n = D.places; D.all = {}; D.places = 0; return { n, l }; };
+  return 1;
+})()`;
+
+const REPORT = { pale: 'every text can be read', small: 'no text under 11px', cut: 'no text is cut', outside: 'nothing reaches past its window', covered: 'every control can be pressed', 'off the screen': 'every control is on the screen', missing: 'every window opened' };
+/* Who levels up: the biggest caster and the biggest fighter there are */
+const WHO = `const cls = (a) => Object.keys(a.classes ?? {}).join(' '); const list = game.actors.filter(a => a.type === 'character' && Object.keys(a.classes ?? {}).length).sort((x, y) => y.items.size - x.items.size);
+      D.caster = list.find(a => /wizard|cleric|sorcerer|bard|druid/i.test(cls(a))) ?? list[0]; D.fighter = list.find(a => /fighter|berserker|ranger|herald|marshal|gambler/i.test(cls(a)) && a !== D.caster) ?? list[0]; return [D.caster.name, D.fighter.name];`;
+
+const PARTS = {
+  async builder(look, { run, shot, report }) {
+  /* ── the builder ── */
+  await run(`await D.quiet(); const { SavedOptions } = await import('/modules/a5e-mancer/scripts/utils/savedOptions.js'); SavedOptions.clear();
+    document.querySelector('.am-actortab-button').click(); await D.until(() => document.querySelector('#a5e-mancer-app nav .item')); await wait(600);
+    const q = (s) => document.querySelector('#a5e-mancer-app ' + s), qq = (s) => [...document.querySelectorAll('#a5e-mancer-app ' + s)];
+    const idle = async () => { await wait(150); await D.until(() => !document.querySelector('.am-busy, .am-card-loading')); await wait(200); };
+    D.b = { q, qq, idle, go: async (t) => { q('nav [data-tab="' + t + '"]').click(); await wait(350); },
+      pick: async (type, name) => { await D.b.go(type); if (!q('.am-card-browser .am-card-grid[data-type="' + type + '"]')) { q('[data-action="clearCardSelection"][data-type="' + type + '"]')?.click(); await wait(400); }
+        const c = qq('.am-card-browser .am-card-grid[data-type="' + type + '"] .am-card').find(c => c.dataset.name === name); c?.click(); await D.until(() => !document.querySelector('.am-card-loading') && q('[data-tab="' + type + '"] .am-detail-view')); await idle(); } };
+    return 1;`);
+  const seen = async (where) => { await run(`await D.look('#a5e-mancer-app', ${Q(where)}); return 1;`); };
+  await seen('start');
+  for (const t of ['heritage', 'culture', 'background', 'destiny', 'class']) { await run(`await D.b.go(${Q(t)}); return 1;`); await seen(t + ', cards'); if (t === 'heritage') await shot(`${look}-cards`); }
+  for (const [t, n] of [['heritage', 'Elf'], ['culture', 'Blood Pack'], ['background', 'Folk Hero'], ['destiny', 'Knowledge'], ['class', 'Cleric']]) { await run(`await D.b.pick(${Q(t)}, ${Q(n)}); return 1;`); await seen(`${t}: ${n}`); if (t === 'heritage' || t === 'class') await shot(`${look}-${t}`); }
+  for (const t of ['abilities', 'spells', 'equipment', 'biography', 'finalize']) { await run(`await D.b.go(${Q(t)}); await wait(500); return 1;`); await seen(t); if (['abilities', 'spells', 'finalize'].includes(t)) await shot(`${look}-${t}`); }
+  await run(`await D.b.pick('class', 'Fighter'); await D.b.go('maneuvers'); await wait(500); return 1;`); await seen('maneuvers of a fighter'); await shot(`${look}-maneuvers`);
+  await run(`D.b.q('[data-action="randomize"]').click(); await wait(400); await D.until(() => !document.querySelector('.am-busy'), 60000); await wait(400); return 1;`);
+  for (const t of ['heritage', 'background', 'class', 'abilities', 'maneuvers', 'finalize']) { await run(`await D.b.go(${Q(t)}); await wait(300); return 1;`); await seen(`${t}, all chosen`); }
+  /* As small as a laptop makes it */
+  await run(`a5eMancer.AM.app.setPosition({ width: 760, height: 560 }); await wait(400); return 1;`);
+  for (const t of ['heritage', 'class', 'abilities', 'equipment', 'finalize']) { await run(`await D.b.go(${Q(t)}); await wait(300); return 1;`); await seen(`${t}, a small window`); if (t === 'abilities') await shot(`${look}-small`); }
+  await run(`await a5eMancer.AM.app.close(); return 1;`);
+  await report(look, 'the builder');
+  },
+  async levelup(look, { run, shot, report }) {
+  /* ── the level-up window ── */
+  const who = await run(WHO);
+  for (const w of ['caster', 'fighter']) {
+    await run(`await D.quiet(); a5eMancer.AM.openLevelUp(D.${w}); await D.until(() => document.querySelector('.am-levelup-dialog .lu-section')); await wait(1800); return 1;`);
+    const lv = async (where) => run(`await D.look('.am-levelup-dialog', ${Q(`level up of a ${w}`)} + ${Q(where)}); return 1;`);
+    await lv(''); await shot(`${look}-level-${w}`);
+    await run(`const m = [...document.querySelectorAll('.am-levelup-dialog input[name="hp-method"]')]; m.find(i => i.value === 'roll')?.click(); await wait(300); document.querySelector('.am-levelup-dialog .lu-roll-btn')?.click(); await wait(900); return m.length;`); await lv(', hit die rolled');
+    await run(`const s = document.querySelector('.am-levelup-dialog .lu-up-to select'); if (s && s.options.length > 3) { s.value = s.options[3].value; s.dispatchEvent(new Event('change', { bubbles: true })); await wait(1800); } return s?.options.length;`); await lv(', several levels');
+    await run(`const l = document.querySelector('.am-levelup-dialog .lu-level:not(.lu-level-active)'); l?.click(); await wait(1500); return !!l;`); await lv(', a level had'); await shot(`${look}-build-${w}`);
+    for (const [i, name] of [[1, 'a new class'], [2, 'lower level']]) { await run(`document.querySelectorAll('.am-levelup-dialog .lu-mode-btn')[${i}]?.click(); await wait(1500); return 1;`); await lv(', ' + name); if (w === 'caster') await shot(`${look}-mode${i}`); }
+  }
+  await run(`await D.quiet(); return 1;`);
+  await report(look, `the level-up window (${who.join(', ')})`);
+  },
+  async pickers(look, { run, shot, report }) {
+    await run(WHO);
+  /* ── the pickers ── */
+  for (const [k, a] of [['Maneuver', 'fighter'], ['Maneuver', 'caster'], ['Spell', 'caster'], ['Feat', 'fighter']]) {
+    await run(`await D.quiet(); const m = await import('/modules/a5e-mancer/scripts/app/${k}Dialog.js'); const C = m.${k}Dialog; const d = D.p = new C(D.${a}); await d.render({ force: true }); await D.until(() => d.element?.querySelector('.am-card, .am-maneuver-card, .am-spell-card')); await wait(900); return 1;`);
+    await run(`await D.look(D.p.element, ${Q(`${k} picker of a ${a}`)}); const c = [...D.p.element.querySelectorAll('.am-card, .am-maneuver-card, .am-spell-card')].filter(x => !x.matches('.am-already-known')); c[1]?.click(); await wait(700); await D.look(D.p.element, ${Q(`${k} picker, one chosen`)}); return c.length;`);
+    await shot(`${look}-${k}-${a}`);
+    await run(`D.p.setPosition({ width: 640, height: 480 }); await wait(400); await D.look(D.p.element, ${Q(`${k} picker, a small window`)}); return 1;`);
+  }
+  await run(`await D.quiet(); return 1;`);
+  await report(look, 'the pickers');
+  },
+  async cards(look, { run, shot, report }) {
+  /* ── the chat cards: one of each kind the world has ── */
+  const kinds = await run(`ui.sidebar?.expand?.(); ui.sidebar?.changeTab?.('chat', 'primary'); await wait(500); const log = document.querySelector('.chat-scroll > .chat-log') ?? document.querySelector('.chat-log'); const by = {};
+    for (const m of game.messages.contents.slice().reverse()) { if (!/^(item|roll|abilityCheck|hitDice|rest|.*)$/.test(m.type) || (m.type === 'base' && !m.flags?.['a5e-mancer'])) continue; let item = null; try { item = m.system?.itemId ? fromUuidSync(m.system.itemId) : null; } catch {} const rolls = (m.system?.rollData ?? []).map(r => r.type).sort().join('+');
+      const k = [m.type, m.system?.rollType ?? '', item?.type ?? '', rolls, Object.keys(m.flags?.['a5e-mancer'] ?? {}).sort().join('+'), m.whisper?.length ? 'whisper' : ''].join('/'); if ((by[k] ??= []).length < 2) by[k].push(m); }
+    const list = Object.values(by).flat().slice(0, 70); [...log.children].forEach(c => c.style.display = 'none'); D.log = log; D.cards = [];
+    for (const m of list) { let el; try { el = await m.renderHTML(); } catch { continue; } el.classList.add('am-probe-card'); log.append(el); D.cards.push(el); }
+    await wait(1500); return [Object.keys(by).length, D.cards.length];`);
+  await run(`for (const c of D.cards) { c.querySelectorAll('.collapsed, [class*="summary"]').forEach(() => {}); } const f = {}; for (const c of D.cards) { const kind = 'card'; for (const found of [D.audit(c, kind)]) for (const [k, v] of Object.entries(found)) (D.all[k] ??= { ...v, n: 0, at: [kind] }).n += v.n; } D.places = D.cards.length; return 1;`);
+  await run(`for (const c of D.cards.slice(0, 25)) { const f = await D.presses(c); for (const [k, v] of Object.entries(f)) (D.all[k] ??= { ...v, n: 0, at: ['card'] }).n += v.n; } return 1;`);
+  await run(`D.log.closest('.chat-scroll')?.scrollTo(0, 0); D.cards[0]?.scrollIntoView({ block: 'start' }); await wait(300); return 1;`); await shot(`${look}-chat`);
+  await run(`D.cards.forEach(c => c.remove()); [...D.log.children].forEach(c => c.style.display = ''); return 1;`);
+  await report(look, `chat cards of ${kinds[0]} kinds`);
+  }
+};
+
+let modules0 = null;
+const sessions = [];
+try {
+  if (!USERS.length) throw new Error('--user <a GM\'s user id> is needed');
+  const first = await session(USERS[0], Number(arg('port', 9495)));
+  sessions.push(first);
+  let entered = LOOKS[looks[0]].scheme;
+  await first.enter(entered);
+  modules0 = await first.ev(`JSON.stringify(game.settings.get('core', 'moduleConfiguration'))`);
+  console.log(await first.ev(`'a5e ' + game.system.version + ', a5e-mancer ' + game.modules.get('a5e-mancer').version`));
+  const parts = Object.keys(PARTS).filter(p => wanted.includes(p));
+  for (let i = 1; i < Math.min(USERS.length, parts.length); i++) sessions.push(await session(USERS[i], Number(arg('port', 9495)) + i));
+
+  for (const look of looks) {
+    const { scheme, ...mods } = LOOKS[look];
+    /* Modules are read as the world loads: loaded anew only when they change */
+    const anew = await first.ev(`(async () => { const c = game.settings.get('core', 'moduleConfiguration'), m = ${Q(mods)}; if (Object.keys(m).every(k => !!c[k] === m[k] && !!game.modules.get(k)?.active === m[k])) return false;
+      await game.settings.set('core', 'moduleConfiguration', { ...c, ...m }); return true; })()`);
+    const queue = [...parts];
+    await Promise.all(sessions.map(async (s, i) => {
+      if (i) await s.b.sleep(i * 1200);
+      if (i || anew || entered !== scheme) await s.enter(scheme);
+      if (!i) entered = scheme;
+      await s.ev(TOOLS);
+      if (!i) console.log(`\n${look}: ${await s.ev("['crlngn-ui', 'your-flavor'].filter(id => game.modules.get(id)?.active).join(' + ') || 'no theme'")}, ${await s.ev("document.body.classList.contains('theme-light') ? 'light' : 'dark'")}`);
+      for (let p = queue.shift(); p; p = queue.shift()) await PARTS[p](look, s);
+      const errs = s.b.console.filter(l => /^\[(error|exception)\]/.test(l) && /modules\/a5e-mancer/.test(l));
+      check(!errs.length, `${look}${sessions.length > 1 ? ', window ' + (i + 1) : ''}: no errors naming a5e-mancer on the console`, [...new Set(errs.map(e => e.slice(0, 220)))].slice(0, 6));
+    }));
+  }
+} catch (err) {
+  failures++;
+  console.log('  FAIL  the check could not go on: ' + err.message);
+} finally {
+  try { if (modules0) await sessions[0].b.evaluate(`game.settings.set('core', 'moduleConfiguration', JSON.parse(${Q(modules0)})).then(() => 1)`); } catch (err) { console.log('  the module setting was NOT put back: ' + err.message); }
+  await Promise.all(sessions.map(s => s.b.close()));
+}
+console.log(`\n${passes} passed, ${failures} failed`);
+process.exit(failures ? 1 : 0);

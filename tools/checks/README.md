@@ -1016,3 +1016,29 @@ second has everything that moves on a real map - tokens, pings, the view, floati
 numbers, a torch, the turn marker, clouds, rain, a video, Sequencer, a token
 dragged by the mouse - and at the skipped ticks draws after all and compares with
 the screen pixel by pixel: a difference is a change that was missed.
+
+## `design.mjs` — live, no canvas
+
+    node tools/checks/design.mjs --url <a copy's url> --user <a GM's user id>[,<another>]
+         [--looks theme+yf,theme,plain,plain-light,theme-light] [--parts builder,levelup,pickers,cards] [--shots <folder>]
+
+Written with the Material look (2026-12-27). Walks every step and mode of the
+builder, the level-up window and the pickers, also as small as a laptop makes them,
+and one chat card of each kind the world has, and asks of every text whether it can
+be read against what is behind it (4.5:1, large ones and icons 3:1), whether its box
+cuts it, and of every control whether a press in its middle lands on it. A look is a
+set of modules and an interface scheme: the user's own is `theme+yf`. The world's
+module setting is changed for a look and put back at the end; a run that is killed
+leaves it changed. What it found the first time: the footer of a small builder wider
+than its column, tables cut in descriptions, a grey button with a grey name on it.
+
+## `chatcards.mjs` — live, no canvas
+
+    node tools/checks/chatcards.mjs --url <a copy's url> --user <a GM's user id>
+
+a5e mounts a component on every drawing of a chat card and takes down one in all, so
+every notification, update and closed chat window left a whole card in memory: 1400
+nodes and 631 KB for a card posted and updated twice (2026-12-27). `A5eFixes.chatCards`
+takes a drawing down once its element has left the page. This has both sides of it:
+what was thrown away is emptied, and what somebody still has - the log, a message in a
+window of its own, one held outside the page - keeps its text and answers a click.
