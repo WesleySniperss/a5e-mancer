@@ -83,7 +83,7 @@ try {
       const [n] = k.split('|');
       const pack = game.packs.get(/interaction$/.test(k) ? 'a5e.a5e-interactions' : 'a5e.a5e-class-features');
       const doc = await pack.getDocument(IDS[n]);
-      if (n === 'Fall Back') { await doc.sheet.render(true); await wait(1200); out.sheet = { open: !!doc.sheet.rendered, text: /If the creature was using/.test(text(doc.sheet.element?.innerHTML ?? doc.sheet.element?.[0]?.innerHTML)) }; await doc.sheet.close(); }
+      if (n === 'Fall Back') { const t0 = Date.now(), says = () => /If the creature was using/.test(text(doc.sheet.element?.innerHTML ?? doc.sheet.element?.[0]?.innerHTML)); await doc.sheet.render(true); const shown = await until(says, 8000); out.sheet = { open: !!doc.sheet.rendered, text: shown, ms: Date.now() - t0 }; await doc.sheet.close(); }
       out.packs[n] = { shows: re.test(text(doc.system.description)), stored: !re.test(text(doc._source.system.description)),
         trigger: n === 'Fall Back' ? [...doc.actions.values()][0]?.activation?.reactionTrigger : undefined };
     }
@@ -169,8 +169,10 @@ try {
         await target(defender); await press(attacker); await until(() => pressing(attacker) && exposed(attacker), 6000);
         const ending = PressAttack.end(defender), putting = FallBack.inTurn(attacker, () => FallBack.expose(attacker, defender));
         await Promise.all([ending, putting]).catch(err => out.atOnce.push(err.message));
-        const c = await fall(defender); let q; await until(() => (q = document.querySelector('[data-message-id="' + c?.id + '"] .am-fallback-followed')), 5000); q?.click();
-        await wait(700); out.atOnce.push(exposed(attacker) && !pressing(attacker) && attacker.effects.size === 1 ? 'ok' : 'E' + !!exposed(attacker) + 'P' + !!pressing(attacker) + attacker.effects.size);
+        const c = await fall(defender); let q; await until(() => (q = document.querySelector('[data-message-id="' + c?.id + '"] .am-fallback-followed')), 5000); const was = exposed(attacker)?.id; q?.click();
+        // As long as it takes on this computer, then a moment more: what is there must also stay
+        const t0 = Date.now(); await until(() => exposed(attacker) && exposed(attacker).id !== was && !pressing(attacker) && attacker.effects.size === 1, 8000); (out.atOnceMs ??= []).push(Date.now() - t0); await wait(400);
+        out.atOnce.push(exposed(attacker) && !pressing(attacker) && attacker.effects.size === 1 ? 'ok' : 'E' + !!exposed(attacker) + 'P' + !!pressing(attacker) + attacker.effects.size);
         await attacker.deleteEmbeddedDocuments('ActiveEffect', attacker.effects.map(e => e.id));
       }
       /* Two clients: the same effect taken off twice at once */
@@ -247,6 +249,7 @@ try {
   check(adv(r.against) && r.spent && !adv(r.againstAgain), 'the one pressing attacked: advantage on one attack, the press goes on', J([r.against, r.spent, r.againstAgain]));
   check(r.ended && !d4(r.afterFall), 'Fall Back ends the press: no die, not Exposed', J([r.ended, r.afterFall]));
   check(r.followed, 'Followed: Exposed');
+  console.log(`        ms: the compendium window ${r.sheet.ms}, Followed ${(r.atOnceMs ?? []).join(' ')}`);
   check(r.atOnce.join() === 'ok,ok,ok,ok' && r.twice === true, 'Followed clicked at once, the press still coming off: Exposed all the same', J([r.atOnce, r.twice]));
   check(r.keptExposed, 'Exposed from following outlives a press that ended');
   check(d4(r.loose), 'an unlinked token pressed: the die', r.loose);
