@@ -12,6 +12,9 @@
  *   - drawings somebody has - the log, a message in a window of its own, one a
  *     module holds in an element outside the page - keep all their text, and
  *     a click in the log still answers.
+ * While that waits, the cards that came up blank: one offering an effect since
+ * deleted, one that keeps its effect as a bare id (as a5e did until autumn
+ * 2026), and one whose item is gone, drawn twice at once.
  * Everything it makes it deletes. About a minute and a half: the card waits a
  * quarter of a minute on purpose.
  *
@@ -95,7 +98,32 @@ try {
   console.log(`  ${made.item}: ${made.drawings} drawings, ${made.inPop} of them in the popped out chat`);
   check(made.inPop >= 4 && made.single && made.text.length > 10, 'the cards were posted, updated, popped out', `"${made.text}"`);
 
-  await b.sleep(38000);
+  const waited = Date.now();
+  const blank = await ev(`(async () => {
+    const actor = window.__blankActor = await Actor.create({ name: 'AM chat cards', type: 'character', img: 'icons/svg/mystery-man.svg' });
+    const [it] = await actor.createEmbeddedDocuments('Item', [{ name: 'AM card item', type: 'feature', img: 'icons/svg/book.svg', effects: [{ name: 'AM kept effect', img: 'icons/svg/aura.svg' }],
+      system: { description: '<p>Words of the card.</p>', actions: { amAction: { name: 'AM card item', activation: { cost: 1, type: 'action' } } } } }]);
+    const last = game.messages.contents.at(-1)?.id; it.activate(Object.keys(it.system.actions)[0], { skipRollDialog: true });
+    let m; for (let t = 0; t < 100 && !m; t++) { const l = game.messages.contents.at(-1); if (l && l.id !== last && l.system?.itemId === it.uuid) m = l; else await __wait(40); }
+    if (!m) return { none: true };
+    __made.push(m.id);
+    const errs = [], h = Hooks.on('error', (w, e) => errs.push(e.message.split('\\n')[0])), effect = it.effects.contents[0];
+    const see = async (refs) => { m.system.effects = refs; const el = await m.renderHTML(); return { words: /Words of the card/.test(el.textContent), button: /AM kept effect/.test(el.textContent) }; };
+    const out = { gone: await see([it.uuid + '.ActiveEffect.amGoneAmGoneAmGo']), bare: await see([effect.id]), whole: await see([effect.uuid]), stored: JSON.stringify(m._source.system.effects) };
+    /* a5e adds its basic actions to a new character for some seconds yet: deleted before, it complains */
+    for (let t = 0, n = -1; t < 40 && n !== actor.items.size; t++) { n = actor.items.size; await __wait(500); }
+    await actor.delete(); await __wait(200);
+    out.item = String(m.item ?? null); out.twice = [];
+    for (const steps of [0, 1, 2, 3, 5]) { const first = m.renderHTML(); for (let i = 0; i < steps; i++) await null; const both = await Promise.all([first, m.renderHTML()]); out.twice.push(both.every(el => /Words of the card/.test(el.textContent))); }
+    Hooks.off('error', h); out.errs = [...new Set(errs)];
+    await m.delete(); __made.splice(__made.indexOf(m.id), 1);   // drawn for this step and never on the page: with the message gone, all of them go
+    return out;
+  })()`);
+  const j = JSON.stringify(blank);
+  check(!blank.none && blank.gone.words && !blank.gone.button, 'a card with an effect since deleted is drawn, without that one button', j);
+  check(!blank.none && blank.bare.words && blank.bare.button && blank.whole.button, 'an effect kept as a bare id is found on the item', j);
+  check(!blank.none && blank.item === 'null' && blank.twice.every(Boolean) && !blank.errs.length, 'a card whose item is gone, drawn twice at once, is whole both times', j);
+  await b.sleep(Math.max(0, 38000 - (Date.now() - waited)));
   const end = await ev(`(() => {
     const live = __drawn.filter(d => d.el.isConnected), gone = __drawn.filter(d => !d.el.isConnected && d.use !== 'held');
     const full = (d) => __words(d.el) === d.text && d.text.length > 10, by = (l) => Object.entries(l.reduce((o, d) => (o[d.use] = (o[d.use] ?? 0) + 1, o), {})).map(([k, v]) => k + ' ' + v).join(', ');
@@ -120,12 +148,13 @@ try {
   check(click.ok, 'a click on a card in the log still answers', click.none ?? '');
 
   /* "get expanded": without a canvas the world is ready before the sidebar is, and three modules ask it at ready */
-  const err = b.console.filter(l => /^\[(error|exception)\]/.test(l) && !/get expanded|Failed to load resource/.test(l));
-  check(!err.length, 'nothing in the console', err.slice(0, 2).map(l => l.slice(0, 200)).join(' | '));
+  const boot = await ev("String(globalThis.YourFlavor?.getBootError?.() ?? '')");   // Your Flavor says so in words of its own
+  const err = b.console.filter(l => /^\[(error|exception)\]/.test(l) && !(/Your Flavor could not start/.test(l) && /expanded/.test(boot)) && !/get expanded|Failed to load resource|SocketError: The Actor \w+ does not exist/.test(l));   // a5e asks the server for the actor deleted above
+  check(!err.length, 'nothing in the console', [...err.slice(0, 2).map(l => l.slice(0, 200)), boot.slice(0, 300)].join(' | '));
 } catch (err) {
   check(false, err.message);
 } finally {
-  try { await b.evaluate(`(async () => { await window.__single?.close(); await ChatMessage.deleteDocuments((window.__made ?? []).filter(id => game.messages.has(id))); })()`); } catch {}
+  try { await b.evaluate(`(async () => { await window.__single?.close(); for (const a of game.actors.filter(x => x.name === 'AM chat cards')) await a.delete(); await ChatMessage.deleteDocuments((window.__made ?? []).filter(id => game.messages.has(id))); })()`); } catch {}
   await b.close();
 }
 console.log(`\n${passes} passed, ${failures} failed`);

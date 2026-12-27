@@ -24,7 +24,38 @@ export class A5eFixes {
     this.quantityConsumers();
     this.packQuantities();
     this.resourceEntriesWatch();
+    this.attackBonuses();
     this.trackersInSystemOnce().catch((err) => AM.log(1, 'Trackers not moved into a5e:', err));
+  }
+
+  /**
+   * a5e 1.5.4 and 1.5.6: an attack rolled without its window forgets its
+   * bonuses - Bless's d4, Bane's, a magic item's, the die of our own Poison.
+   * The window puts its own formula together and has them. The one made
+   * beforehand (RollStateManager), which is rolled when no window comes, asks
+   * for them without naming the item, and with no item a5e answers with
+   * nothing. So it went with Alt held, and with "Roll to hit only" on our
+   * sheet. Which bonuses count is already chosen by then, for the right item
+   * (selectedAttackBonuses): any item named lets them through. Only while a
+   * roll is being put together: the figures a5e shows stay its own.
+   */
+  static attackBonuses() {
+    const { RollStateManager, ModifierManager } = game.a5e?.managers ?? {};
+    const state = RollStateManager?.prototype, modifiers = ModifierManager?.prototype;
+    if (typeof state?._prepareInitialState !== 'function' || typeof modifiers?.getModifiers !== 'function' || modifiers.getModifiers.amBonuses) return;
+    let rolling = false;
+    const prepare = state._prepareInitialState, get = modifiers.getModifiers;
+    state._prepareInitialState = function (...args) {
+      rolling = true;
+      try { return prepare.apply(this, args); } finally { rolling = false; }
+    };
+    const wrapped = function (...args) {
+      const roll = this.rollData;
+      if (rolling && roll?.type === 'attack' && !roll.item && roll.selectedAttackBonuses?.length) this.rollData = { ...roll, item: true };
+      return get.apply(this, args);
+    };
+    wrapped.amBonuses = true;
+    modifiers.getModifiers = wrapped;
   }
 
   /**
@@ -421,7 +452,9 @@ export class A5eFixes {
     const own = owner && Object.getOwnPropertyDescriptor(owner, 'item');
     if (typeof own?.get !== 'function') return;                // not a5e's message class
     this.#done.add('goneItemCards');
-    const drawing = new Set();
+    /* How many drawings of a message are under way: the same card is drawn for the log and for
+       a window at once, and the first to end must not take the stand-in from the second */
+    const drawing = new Map();
     Object.defineProperty(owner, 'item', {
       ...own,
       get() {
@@ -432,11 +465,30 @@ export class A5eFixes {
     });
     const render = Message.prototype.renderHTML;
     Message.prototype.renderHTML = async function (...args) {
-      drawing.add(this);
+      drawing.set(this, (drawing.get(this) ?? 0) + 1);
+      try { A5eFixes.#cardEffects(this); } catch (err) { AM.log(2, 'a chat card kept effects that are gone:', err); }
       try { return await render.apply(this, args); }
-      finally { drawing.delete(this); }
+      finally { const left = drawing.get(this) - 1; if (left > 0) drawing.set(this, left); else drawing.delete(this); }
     };
     AM.log(3, 'a5e fix: chat cards whose item is gone are drawn');
+  }
+
+  /**
+   * The effects a card offers are kept on it as uuids, and a5e's card (1.5.6)
+   * reads the name of each without asking whether it was found: with one
+   * effect since deleted - or kept as a bare id, as a5e itself did until this
+   * autumn - "Cannot read properties of null (reading 'name')", and the whole
+   * card is drawn blank (12 of the 3584 in the user's world, 2026-12-27).
+   * A bare id is looked for on the card's item, and what cannot be found is
+   * left out: the card is whole but for that one button. Only the message in
+   * memory is touched, never what is stored.
+   */
+  static #cardEffects(message) {
+    const kept = message.type === 'item' ? message.system?.effects : null;
+    if (!Array.isArray(kept) || !kept.length) return;
+    const find = (ref) => { try { return fromUuidSync(ref, { strict: false }) ?? null; } catch { return null; } };
+    const there = kept.map(ref => (find(ref) ? ref : message.item?.effects?.get?.(ref)?.uuid)).filter(Boolean);
+    if (there.length !== kept.length || there.some((ref, i) => ref !== kept[i])) message.system.effects = there;
   }
 
   /**

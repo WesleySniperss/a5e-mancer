@@ -170,6 +170,16 @@ try {
   r = await press('roll-damage', 0.0001);
   check(r.flagCrit === true && r.shown === '16', 'and its damage critical', JSON.stringify(r));
 
+  console.log('what helps an attack: a d4 it has by itself, a d6 only when ticked');
+  await ev(`(async () => { const p = window.__p; const help = (formula, on) => ({ key: 'flags.a5e.effects.bonuses.attacks', type: 'custom', phase: 'initial', value: { formula, label: 'AM help', default: on, context: { attackTypes: ['meleeWeaponAttack'] }, img: 'icons/svg/upgrade.svg' } });
+    await p.hero.createEmbeddedDocuments('ActiveEffect', [{ name: 'AM help', system: { changes: [help('1d4', true), help('1d6', false)] } }]); await p.sleep(800); return 1; })()`);
+  await press('roll-attack', 0.41);
+  const helped = await ev(`(async () => { const p = window.__p, alone = p.m.rolls[0].formula, was = game.messages.contents.at(-1).id;
+    await p.item.activate(p.actionId, { skipRollDialog: true }); for (let t = 0; t < 80 && game.messages.contents.at(-1).id === was; t++) await p.sleep(100);
+    await p.hero.deleteEmbeddedDocuments('ActiveEffect', p.hero.effects.filter(e => e.name === 'AM help').map(e => e.id)); if (p.hero.statuses.has('concentration')) await p.hero.toggleStatusEffect('concentration', { active: false });
+    const whole = game.messages.contents.at(-1).rolls[0].formula; await p.item.update({ 'system.uses.value': 3 }); await p.sleep(500); return { alone, whole }; })()`);
+  check([helped.alone, helped.whole].every(f => /1d4/.test(f) && !/1d6/.test(f) && f.match(/1d4/g).length === 1), 'both rolls without the window have the d4, once, and not the d6', JSON.stringify(helped));
+
   console.log('what the halves spend');
   const spent = await ev(`({ uses: window.__p.item.system.uses.value, concentrating: window.__p.hero.statuses.has('concentration') })`);
   check(spent.uses === 3 && !spent.concentrating, 'nothing used up, no concentration started', JSON.stringify(spent));

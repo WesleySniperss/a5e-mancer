@@ -87,7 +87,7 @@ async function enter(b, user) {
   return false;
 }
 
-const gm = await openBrowser({ port: 9443 });
+const gm = await openBrowser({ port: 9443, gpu: true });
 let player = null;
 const ev = (expr) => Promise.race([gm.evaluate(expr),
   new Promise((_, rej) => setTimeout(() => rej(new Error('the page did not answer: ' + expr.trim().slice(0, 70))), 240000))]);
@@ -99,6 +99,11 @@ try {
     if (game.paused) game.togglePause(false, { broadcast: false });
     document.querySelectorAll('.application.dialog, dialog.application').forEach((el) => el.remove());
     if (!canvas.scene.active) await canvas.scene.activate();
+    /* what a run broken off left: its encounter, still going, is what the next run would have counted in */
+    for (const c of game.combats.filter(c => c.combatants.some(x => /^AM rounds/.test(x.name ?? '')))) await c.delete();
+    for (const s of game.scenes) { const ids = s.tokens.filter(t => /^AM rounds/.test(t.name ?? '')).map(t => t.id); if (ids.length) await s.deleteEmbeddedDocuments('Token', ids); }
+    for (const a of game.actors.filter(x => /^AM rounds/.test(x.name))) await a.delete();
+    for (const x of game.users.filter(x => x.name === 'AM rounds player')) await x.delete();
     const u = await User.create({ name: 'AM rounds player', role: CONST.USER_ROLES.PLAYER });
     window.__u = u;
     const ownership = { default: 0, [u.id]: 3 };
@@ -195,7 +200,7 @@ try {
   await see(gm, 'both selected: the panel is the first\'s', ['Held=7', 'Frightened=7']);
 
   console.log('a player, on another client');
-  player = await openBrowser({ port: 9444 });
+  player = await openBrowser({ port: 9444, gpu: true });
   if (!await enter(player, playerId)) throw new Error('the player never got in');
   await player.sleep(3000);
   const playerEv = (expr) => player.evaluate(expr);
