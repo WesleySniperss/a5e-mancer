@@ -279,6 +279,7 @@ export class LevelUpDialog extends HandlebarsApplicationMixin(ApplicationV2) {
         deferHp:              this.#systemOwnsHp(),
         hpMethod:             this._hpMethod,
         avgHP,
+        maxHP:                Math.max(1, (newClass?.hitDie ?? 8) + this.#getConMod()),
         rolledHP:             this._rolledHP !== null ? this._rolledHP + this.#getConMod() : null,
         manualHP:             this._manualHP,
         conMod:               this.#getConMod(),
@@ -377,6 +378,7 @@ export class LevelUpDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       deferHp:              this.#systemOwnsHp(),
       hpMethod:             this._hpMethod,
       avgHP,
+      maxHP:                Math.max(1, (selectedClass?.hitDie ?? info.hitDie ?? 8) + this.#getConMod()),
       rolledHP:             this._rolledHP !== null ? this._rolledHP + this.#getConMod() : null,
       manualHP:             this._manualHP,
       conMod:               this.#getConMod(),
@@ -2778,7 +2780,7 @@ export class LevelUpDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     const resultEl = dialog.element.querySelector('#lu-roll-result');
     if (resultEl) {
       const conMod = dialog.#getConMod();
-      resultEl.textContent = `${roll.total} + ${conMod} CON = ${roll.total + conMod} HP`;
+      resultEl.textContent = `${roll.total} ${conMod < 0 ? '−' : '+'} ${Math.abs(conMod)} CON = ${roll.total + conMod} HP`;
     }
   }
 

@@ -2077,6 +2077,11 @@
   gap: 0.25rem;
   margin-inline-start: var(--t5e-size-1x);
   flex: 0 0 auto;
+  /* Over the next column's heading: where the level's name is set in a wider font (a
+     theme's, or before the sheet's own has loaded) the last star reaches into "Time",
+     and a click on it landed on that heading instead. */
+  position: relative;
+  z-index: 1;
 }
 
 /* The level's name before its stars. Tidy lets a heading's h3 shrink to

@@ -573,7 +573,7 @@
         <input type="radio" name="hp-method" value="max" {{#if (eq hpMethod 'max')}}checked{{/if}} />
         <div class="lu-method-content">
           <span class="lu-method-title">{{localize 'am.levelup.hp-max'}}</span>
-          <span class="lu-method-value">{{newClass.hitDie}} + {{conMod}} CON HP</span>
+          <span class="lu-method-value">{{maxHP}} HP</span>
         </div>
       </label>
       <label class="lu-hp-method {{#if (eq hpMethod 'manual')}}lu-selected{{/if}}">
@@ -715,7 +715,7 @@
         <input type="radio" name="hp-method" value="max" {{#if (eq hpMethod 'max')}}checked{{/if}} />
         <div class="lu-method-content">
           <span class="lu-method-title">{{localize 'am.levelup.hp-max'}}</span>
-          <span class="lu-method-value">{{selectedClass.hitDie}} + {{conMod}} CON HP</span>
+          <span class="lu-method-value">{{maxHP}} HP</span>
         </div>
       </label>
       <label class="lu-hp-method {{#if (eq hpMethod 'manual')}}lu-selected{{/if}}">

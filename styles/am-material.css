@@ -258,6 +258,8 @@ body.crlngn-ui.cui-font-ui { --am-plain-font: var(--crlngn-font-family, "Work Sa
   cursor: pointer;
 }
 .application.a5e-mancer-app .window-content .lu-build-levelup { height: 2rem; padding: 0 1rem; }
+/* Not yet: a grey of the surface, and what it says can still be read */
+.application.a5e-mancer-app .window-content :is(.am-nav-next, .am-footer-submit, .lu-submit, .lu-build-levelup):disabled { opacity: 1; background: color-mix(in srgb, var(--md-on-surface) 12%, transparent) !important; color: color-mix(in srgb, var(--md-on-surface) 62%, transparent) !important; }
 
 /* One of several, and one chosen */
 .application.a5e-mancer-app .window-content .am-hp-method-btn:not(.am-hp-active) { background: transparent !important; color: var(--md-on-surface-variant) !important; box-shadow: inset 0 0 0 1px var(--md-outline-variant); }
@@ -331,6 +333,8 @@ body.crlngn-ui.cui-font-ui { --am-plain-font: var(--crlngn-font-family, "Work Sa
 
 /* ── Filter chips: 8px, a check when chosen ─────────────────────────────── */
 .application.a5e-mancer-app .am-filter-pills { gap: 0.5rem; margin-block-end: 0; }
+.application.am-builder .am-filter-pills + .am-filter-pills { margin-block-start: 0.5rem; }
+.application.am-builder .am-filter-pills + :is(.am-card-grid, .am-card-search-row) { margin-block-start: 0.75rem; }
 .application.a5e-mancer-app .window-content .am-filter-pill {
   height: 2rem;
   min-height: 0;
@@ -358,7 +362,7 @@ body.crlngn-ui.cui-font-ui { --am-plain-font: var(--crlngn-font-family, "Work Sa
   color: var(--md-primary);
 }
 .application.a5e-mancer-app .window-content .am-filter-pill.am-pill-used { border-color: var(--md-success) !important; color: var(--md-success); }
-.application.a5e-mancer-app .window-content .am-filter-pill.am-pill-locked { opacity: 0.5; border-style: dashed !important; border-color: var(--md-outline) !important; }
+.application.a5e-mancer-app .window-content .am-filter-pill.am-pill-locked { opacity: 0.68; border-style: dashed !important; border-color: var(--md-outline) !important; }
 
 /* How much of a choice is made */
 .application.a5e-mancer-app .window-content .am-counter-badge {
@@ -441,6 +445,7 @@ body.crlngn-ui.cui-font-ui { --am-plain-font: var(--crlngn-font-family, "Work Sa
   font-size: 0.6875rem;
 }
 .application.a5e-mancer-app :is(.am-ex-cost, .am-conc-tag) { font-size: 0.6875rem; }
+.application.a5e-mancer-app .am-conc-tag { width: 1.25rem; height: 1.25rem; background: color-mix(in srgb, #ec4899 24%, transparent); color: #f9a8d0; }
 
 /* Search: a pill with its glass */
 .application.a5e-mancer-app .am-card-search-row { position: relative; gap: 0.5rem; }
@@ -489,8 +494,9 @@ body.crlngn-ui.cui-font-ui { --am-plain-font: var(--crlngn-font-family, "Work Sa
   line-height: 1.375rem;
 }
 .application.a5e-mancer-app :is(.am-description-panel, .am-inline-description) :is(h1, h2, h3, h4) { margin-block: 0.625rem 0.25rem; font-size: 0.875rem !important; line-height: 1.25rem; color: var(--md-tertiary) !important; }
-.application.a5e-mancer-app :is(.am-description-panel, .am-inline-description) table { border: 0; background: transparent; }
-.application.a5e-mancer-app :is(.am-description-panel, .am-inline-description) :is(th, td) { border-color: var(--md-outline-variant); }
+/* A table wider than the column scrolls by itself: the words round it stay put */
+.application.a5e-mancer-app :is(.am-description-panel, .am-inline-description, .lu-item-description) table { display: block; width: fit-content; max-width: 100%; overflow-x: auto; border: 0; background: transparent; font-size: 0.8125rem; }
+.application.a5e-mancer-app :is(.am-description-panel, .am-inline-description, .lu-item-description) :is(th, td) { padding: 0.25rem 0.5rem; border-color: var(--md-outline-variant); }
 
 .application.a5e-mancer-app * { scrollbar-width: thin; scrollbar-color: var(--md-outline-variant) transparent; }
 
@@ -539,6 +545,7 @@ body.crlngn-ui.cui-font-ui { --am-plain-font: var(--crlngn-font-family, "Work Sa
   grid-row: 2;
   border: 0;
   background: var(--md-surface-container);
+  container-type: inline-size;
 }
 .application.am-builder .am-app-footer footer { padding: 0; }
 .application.am-builder .am-footer-container { display: flex; flex-direction: row; align-items: center; gap: 0.5rem; padding: 0.5rem 1rem 0.5rem 0.75rem; }
@@ -546,6 +553,12 @@ body.crlngn-ui.cui-font-ui { --am-plain-font: var(--crlngn-font-family, "Work Sa
 .application.am-builder .window-content .am-sidebar-util-row button { flex: 0 0 auto; flex-direction: row; gap: 0.5rem; height: 2.25rem; padding: 0 0.75rem; }
 .application.am-builder .window-content .am-sidebar-util-row button span { font-size: 0.8125rem; font-weight: 500; }
 .application.am-builder .am-sidebar-nav-row { flex: 0 0 auto; width: auto; gap: 0.5rem; }
+/* A narrow window: the seldom needed keep their signs and say the rest on hover. The bar
+   was wider than its column otherwise, and pushed the whole window's content sideways. */
+@container (max-width: 42rem) {
+  .application.am-builder .window-content .am-sidebar-util-row button { position: relative; width: 2.5rem; padding: 0; }
+  .application.am-builder .window-content .am-sidebar-util-row button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 
 /* A page: its heading, what it is about, the choices. No frame. */
 .application.am-builder .am-app-tab-content { grid-column: 2; grid-row: 1; padding: 1.25rem 1.5rem 1.5rem; background: var(--md-surface); }
@@ -583,7 +596,7 @@ body.crlngn-ui.cui-font-ui { --am-plain-font: var(--crlngn-font-family, "Work Sa
 /* Scores: a card each */
 .application.am-builder .roll-method-selector { gap: 0.75rem; }
 .application.am-builder .roll-method-selector label { flex: 0 0 auto; color: var(--md-on-surface-variant); font-weight: 500; }
-.application.am-builder .ability-container { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.5rem; margin-block-start: 0.75rem; }
+.application.am-builder .ability-container { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: stretch; gap: 0.5rem; margin-block: 0.75rem; }
 .application.am-builder .ability-block { min-width: 0; gap: 0.375rem; padding: 0.875rem 0.5rem 0.625rem; border-radius: var(--md-corner-m); background: var(--md-surface-container); }
 .application.am-builder .ability-block .ability-label { font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.03em; color: var(--md-tertiary); }
 .application.am-builder .ability-block .ability-full-label { font-size: 0.75rem; opacity: 1; color: var(--md-on-surface-variant); }
@@ -613,6 +626,7 @@ body.crlngn-ui.cui-font-ui { --am-plain-font: var(--crlngn-font-family, "Work Sa
 .application.am-builder .review-sections { gap: 0.75rem; }
 .application.am-builder .review-section h3 { margin: 0 0 0.75rem; }
 .application.am-builder .review-rows dt { font-weight: 500; opacity: 1; color: var(--md-on-surface-variant); }
+.application.am-builder .review-rows dd, .application.am-builder .review-rows dd :is(strong, b, em) { color: var(--md-on-surface); }
 .application.am-builder .am-review-todo { box-shadow: inset 0 0 0 1px var(--md-error); }
 .application.am-builder .window-content .am-todo-step { height: 2rem; }
 .application.am-builder .abilities-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
@@ -720,12 +734,12 @@ body.crlngn-ui.cui-font-ui { --am-plain-font: var(--crlngn-font-family, "Work Sa
 .application.a5e-mancer-app .window-content .am-maneuver-unlock.am-active { background: var(--md-secondary-container); color: var(--md-primary); }
 
 /* The list takes the room there is; what a feat says and the way on stay under it */
-.application.am-feat-dialog .window-content { display: flex; flex-direction: column; padding: 1rem 1rem 0; overflow: hidden; }
-.application.am-feat-dialog .am-feat-dialog-body { flex: 1 1 auto; min-height: 0; gap: 0.75rem; }
+.application.am-feat-dialog .window-content { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.application.am-feat-dialog .am-feat-dialog-body { flex: 1 1 auto; min-height: 0; gap: 0.75rem; padding: 1rem 1rem 0; overflow: hidden auto; }
 .application.am-feat-dialog .am-feat-dialog-body > * { flex-shrink: 0; }
 .application.am-feat-dialog .am-feat-dialog-body > .am-card-grid { flex: 1 1 8rem; min-height: 8rem; max-height: none; }
 .application.am-feat-dialog .am-feat-dialog-body > .am-inline-description { height: 5.5rem; min-height: 0; max-height: 35vh; }
-.application.am-feat-dialog .am-feat-dialog-footer { position: static; margin: 0 -1rem; padding: 0.625rem 1rem; border: 0; background: var(--md-surface-container); }
+.application.am-feat-dialog .am-feat-dialog-footer { position: sticky; bottom: 0; z-index: 1; margin: auto -1rem 0; padding: 0.625rem 1rem; border: 0; background: var(--md-surface-container); }
 .application.a5e-mancer-app :is(.am-feat-controls, .am-feat-sorts, .am-feat-unchecked, .am-feat-pager) { gap: 0.5rem; margin: 0; }
 .application.a5e-mancer-app .am-card-pre { font-size: 0.6875rem; line-height: 0.9375rem; color: var(--md-on-surface-variant); }
 .application.a5e-mancer-app .am-card-pre.am-card-pre-fail { color: var(--md-error); }
@@ -900,6 +914,11 @@ body.crlngn-ui.cui-font-ui { --am-plain-font: var(--crlngn-font-family, "Work Sa
 .chat-message.a5e-chat-card :is(.description-block, .description-wrapper) { gap: 0; padding-block-start: 0.5rem; border-block-start: 1px solid var(--am-row-line); }
 .chat-message.a5e-chat-card :is(.description-block, .description-wrapper) p { margin: 0 0 0.5rem; }
 .chat-message.a5e-chat-card :is(.description-block, .description-wrapper) p:last-child { margin-block-end: 0; }
+.chat-message.a5e-chat-card :is(.description-block, .description-wrapper) table { display: block; width: fit-content; max-width: 100%; overflow-x: auto; font-size: 0.75rem; line-height: 1rem; }
+.chat-message.a5e-chat-card :is(.description-block, .description-wrapper) :is(th, td) { padding: 0.25rem 0.375rem; }
+/* A named condition or roll inside the words: the words' own colour, on the row's tone */
+.chat-message.a5e-chat-card .a5e-enricher { background: color-mix(in srgb, currentColor 14%, transparent) !important; color: inherit !important; border-radius: var(--md-corner-xs); }
+.chat-message.a5e-chat-card .a5e-enricher:hover { background: color-mix(in srgb, currentColor 24%, transparent) !important; }
 
 /* What came of it: a row for each roll, save and effect */
 .chat-message.a5e-chat-card :is(.rolls, .prompts, .prompt-button-wrapper) { gap: 0.375rem; }
