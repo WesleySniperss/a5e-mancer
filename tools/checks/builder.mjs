@@ -131,7 +131,9 @@ try {
 
   console.log('\nnothing twice');
   const lang = await run(`await T.fresh(); await T.pick('background', 'Noble'); await T.pick('class', 'Sorcerer'); await T.go('background'); T.pills('background', 'Terran')[0].click(); await T.wait(500);
-    const had = Object.values(AM.itemGrants.background.choices).flat(); await T.go('class'); T.qq('[data-action="selectArchetype"]').find(c => /stoneheart/i.test(c.dataset.name ?? c.textContent)).click(); await T.wait(900); await T.idle();
+    const had = Object.values(AM.itemGrants.background.choices).flat(); await T.go('class'); T.qq('[data-action="selectArchetype"]').find(c => /stoneheart/i.test(c.dataset.name ?? c.textContent)).click();
+    /* the archetype is read first: on a busy computer that took more than the 900 ms this used to give it */
+    for (let t = 0; t < 100 && Object.values(AM.itemGrants.background.choices).flat().includes('terran'); t++) await T.wait(100); await T.idle();
     const now = Object.values(AM.itemGrants.background.choices).flat(); await T.go('background'); return { had, now, off: T.pills('background', 'Terran').every(e => e.disabled) };`);
   check(lang.had.includes('terran') && !lang.now.includes('terran') && lang.off, "a language the archetype gives is handed back and can't be picked again", lang);
 
