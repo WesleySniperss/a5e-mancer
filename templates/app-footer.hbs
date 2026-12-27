@@ -1,6 +1,23 @@
-{{!-- A5e Mancer Sidebar Footer. Every button is type="button": none of them submits a form. --}}
+{{!-- The builder's bottom bar: what is seldom needed on the left, the way on at the right. Every button is type="button": none of them submits a form. --}}
 <footer>
   <div class="am-footer-container">
+
+    <div class="am-sidebar-util-row">
+      {{#if randomizeButton}}
+        <button type="button" class="am-util" data-action="randomize" data-tooltip="{{localize 'am.app.randomize-hint'}}">
+          <i class="fa-solid fa-shuffle"></i><span>{{localize 'am.app.short.randomize'}}</span>
+        </button>
+      {{/if}}
+      <button type="button" class="am-util" data-action="saveOptions" data-tooltip="{{localize 'am.app.save-description'}}">
+        <i class="fa-solid fa-floppy-disk"></i><span>{{localize 'am.app.short.save'}}</span>
+      </button>
+      <button type="button" class="am-util" data-action="resetOptions" data-tooltip="{{localize 'am.app.reset-description'}}">
+        <i class="fa-solid fa-rotate-left"></i><span>{{localize 'am.app.short.reset'}}</span>
+      </button>
+      <button type="button" class="am-util" data-action="discard" data-tooltip="{{localize 'am.app.cancel-description'}}">
+        <i class="fa-solid fa-xmark"></i><span>{{localize 'am.app.short.cancel'}}</span>
+      </button>
+    </div>
 
     {{#if navigationButtons}}
       <div class="am-sidebar-nav-row">
@@ -29,23 +46,5 @@
         <p class="am-hint">{{localize 'am.app.cannot-create'}}</p>
       {{/if}}
     {{/if}}
-
-    <div class="am-sidebar-util-row">
-      {{#if randomizeButton}}
-        <button type="button" data-action="randomize" data-tooltip="{{localize 'am.app.randomize-hint'}}">
-          <i class="fa-solid fa-shuffle"></i><span>{{localize 'am.app.short.randomize'}}</span>
-        </button>
-      {{/if}}
-      <button type="button" data-action="saveOptions" data-tooltip="{{localize 'am.app.save-description'}}">
-        <i class="fa-solid fa-floppy-disk"></i><span>{{localize 'am.app.short.save'}}</span>
-      </button>
-      <button type="button" data-action="resetOptions" data-tooltip="{{localize 'am.app.reset-description'}}">
-        <i class="fa-solid fa-rotate-left"></i><span>{{localize 'am.app.short.reset'}}</span>
-      </button>
-      <button type="button" data-action="discard" data-tooltip="{{localize 'am.app.cancel-description'}}">
-        <i class="fa-solid fa-xmark"></i><span>{{localize 'am.app.short.cancel'}}</span>
-      </button>
-    </div>
-
   </div>
 </footer>

@@ -1,35 +1,6 @@
 {{!-- Maneuver Selection Dialog --}}
 <div class="am-maneuver-dialog-wrapper">
 
-{{!-- Action bar (top) --}}
-<div class="am-maneuver-footer flex justify-between items-center">
-  <button type="button" class="am-maneuver-cancel">
-    {{localize 'am.app.cancel'}}
-  </button>
-
-  <div class="flex items-center gap-sm">
-    {{#if showSlots}}
-      <span class="am-hint">
-        {{localize 'am.maneuvers.footer-hint' n=slotsAvailable}}
-      </span>
-    {{else if freeManage}}
-      <span class="am-hint">{{localize 'am.maneuvers.free-manage'}}</span>
-    {{else}}
-      <span class="am-hint">{{localize 'am.maneuvers.no-slots'}}</span>
-    {{/if}}
-    {{#if isGM}}
-      <button type="button" class="am-maneuver-unlock {{#if unlocked}}am-active{{/if}}"
-        data-tooltip="{{localize 'am.maneuvers.unlock-hint'}}">
-        <i class="fa-solid {{#if unlocked}}fa-lock-open{{else}}fa-lock{{/if}}"></i>
-      </button>
-    {{/if}}
-    <button type="button" class="am-footer-submit am-maneuver-confirm">
-      <i class="fa-solid fa-check"></i>
-      {{localize 'am.maneuvers.confirm'}}
-    </button>
-  </div>
-</div>
-
 <div class="am-maneuver-layout">
 
   {{!-- LEFT: sidebar with traditions + degree filter --}}
@@ -211,6 +182,35 @@
 
   </main>
 
+</div>
+
+{{!-- Action bar --}}
+<div class="am-maneuver-footer flex justify-between items-center">
+  <button type="button" class="am-maneuver-cancel">
+    {{localize 'am.app.cancel'}}
+  </button>
+
+  <div class="flex items-center gap-sm">
+    {{#if showSlots}}
+      <span class="am-hint">
+        {{localize 'am.maneuvers.footer-hint' n=slotsAvailable}}
+      </span>
+    {{else if freeManage}}
+      <span class="am-hint">{{localize 'am.maneuvers.free-manage'}}</span>
+    {{else}}
+      <span class="am-hint">{{localize 'am.maneuvers.no-slots'}}</span>
+    {{/if}}
+    {{#if isGM}}
+      <button type="button" class="am-maneuver-unlock {{#if unlocked}}am-active{{/if}}"
+        data-tooltip="{{localize 'am.maneuvers.unlock-hint'}}">
+        <i class="fa-solid {{#if unlocked}}fa-lock-open{{else}}fa-lock{{/if}}"></i>
+      </button>
+    {{/if}}
+    <button type="button" class="am-footer-submit am-maneuver-confirm">
+      <i class="fa-solid fa-check"></i>
+      {{localize 'am.maneuvers.confirm'}}
+    </button>
+  </div>
 </div>
 
 </div>

@@ -288,8 +288,7 @@
    windows is touched. */
 .a5e-mancer-app {
   --am-gold:          var(--t5e-color-text-gold-emphasis);
-  --am-gold-rgb:      192, 173, 129;   /* #c0ad81, Tidy’s gold, as channels */
-  --am-gold-dim:      rgba(var(--am-gold-rgb), 0.18);
+  --am-gold-dim:      color-mix(in srgb, var(--am-gold) 18%, transparent);
   --am-gold-border:   var(--t5e-color-gold);
 
   --am-bg-app:        var(--t5e-component-card-darker);

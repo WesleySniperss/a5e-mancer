@@ -35,7 +35,8 @@
     "styles/your-flavor.css",
     "tidy/quadrone.css",
     "styles/tidy-a5e.css",
-    "styles/tidy-a5e-app.css"
+    "styles/tidy-a5e-app.css",
+    "styles/am-material.css"
   ],
   "languages": [
     {

@@ -1,0 +1,958 @@
+/* ==========================================================================
+   The builder windows by Material Design 3, in the colours of the theme around
+   ==========================================================================
+   Asked for on 2026-12-27: "the design is nothing at all, can you do it with
+   m3.material.io" - and "the Carolingian theme has to have its say, it looks
+   foreign either way as it is". Counted before: some twenty font sizes, a dozen
+   corner radii, a frame inside a frame on every step, and gold and brown that
+   took nothing from the theme.
+
+   How the two go together: Material works its whole palette out of one seed
+   colour. The seed here is the theme's accent when Carolingian UI is on (its
+   --color-warm-2, and its ground for the surfaces), and a5e's gold on warm black
+   when it is not. Change the theme's colour and these windows follow.
+
+   Numbers are Material's own tokens (material-web, tokens v0_192): the type
+   scale, corners 4/8/12/16/28, state layers 8% / 12%, surfaces told apart by
+   tone and not by a line round each. Controls are 32-40px, its dense scale: this
+   is a mouse on a desktop, not a thumb.
+
+   Loaded last, on .a5e-mancer-app: the builder, the level-up window, the feat,
+   maneuver and spell pickers. Nothing here reaches a sheet.
+   ========================================================================== */
+
+/* ── The seed ───────────────────────────────────────────────────────────── */
+body {
+  --am-seed:        #d4af37;
+  --am-seed-ground: #3d3220;
+  --am-plain-font:  "Roboto Condensed", Roboto, Arial, sans-serif;
+  /* Material's "brand" typeface: one heading a page. Not the theme's title font -
+     its default, Roboto Slab, is loaded by nobody and falls back to Arial. */
+  --am-brand-font:  "Modesto Condensed", "Palatino Linotype", serif;
+}
+body.crlngn-ui {
+  --am-seed:        var(--color-warm-2, #d4af37);
+  --am-seed-ground: var(--color-secondary, #17130c);
+}
+body.crlngn-ui.cui-font-ui { --am-plain-font: var(--crlngn-font-family, "Work Sans", Arial, sans-serif); }
+
+/* ── Roles ──────────────────────────────────────────────────────────────── */
+.application.a5e-mancer-app,
+.chat-message.a5e-chat-card,
+.am-m3 {
+  /* For a browser without relative colours: gold on warm black, worked out by hand */
+  --md-primary: #e3c46c;               --md-on-primary: #3b2f00;
+  --md-primary-container: #574500;     --md-on-primary-container: #ffe08b;
+  --md-secondary-container: #4d4631;   --md-on-secondary-container: #ece2c6;
+  --md-tertiary: #dcc48c;
+  --md-surface: #15130c;
+  --md-surface-low: #1d1b13;           --md-surface-container: #221f17;
+  --md-surface-high: #2c2a21;          --md-surface-highest: #37342b;
+  --md-on-surface: #e8e2d4;            --md-on-surface-variant: #cdc6b4;
+  --md-outline: #969080;               --md-outline-variant: #4b4739;
+  --md-error: #ffb4ab;                 --md-error-container: #7a2b22;
+  --md-on-error-container: #ffdad6;    --md-success: #a5d6a0;
+
+  --md-corner-xs: 4px;  --md-corner-s: 8px;  --md-corner-m: 12px;  --md-corner-l: 16px;  --md-corner-full: 999px;
+  --md-motion: 200ms cubic-bezier(0.2, 0, 0, 1);
+  --md-hover: 8%;  --md-press: 12%;
+
+  /* The names the older rules use, on the new roles */
+  --am-gold:          var(--md-primary);
+  --am-gold-dim:      color-mix(in srgb, var(--md-primary) 18%, transparent);
+  --am-gold-border:   var(--md-outline-variant);
+  --am-accent:        var(--md-primary);
+  --am-primary:       var(--md-tertiary);
+  --am-success:       var(--md-success);
+  --am-error:         var(--md-error);
+  --am-bg-app:        var(--md-surface);
+  --am-bg-content:    var(--md-surface);
+  --am-bg-sidebar:    var(--md-surface-low);
+  --am-bg-panel:      var(--md-surface-low);
+  --am-bg-hover:      color-mix(in srgb, var(--md-on-surface) var(--md-hover), transparent);
+  --am-text-primary:  var(--md-on-surface);
+  --am-text-dim:      var(--md-on-surface-variant);
+  --am-text-muted:    var(--md-on-surface-variant);
+  --am-text-faint:    var(--md-outline);
+  --am-line:          var(--md-outline-variant);
+  --am-shadow-gold:   none;
+  --am-border-radius: var(--md-corner-s);
+
+  --t5e-component-card-default:   var(--md-surface-low);
+  --t5e-component-card-darker:    var(--md-surface);
+  --t5e-component-field-border:   var(--md-outline-variant);
+  --t5e-color-gold:               var(--md-primary);
+  --t5e-color-text-gold:          var(--md-tertiary);
+  --t5e-color-text-gold-emphasis: var(--md-tertiary);
+  --t5e-color-text-default:       var(--md-on-surface);
+  --t5e-color-text-lighter:       var(--md-on-surface-variant);
+  --t5e-color-text-lightest:      var(--md-outline);
+  --t5e-color-text-longform:      var(--md-on-surface);
+  --t5e-font-family-default:      var(--am-plain-font);
+  --t5e-font-family-title:        var(--am-brand-font);
+}
+/* Material's dark scheme from the seed. Its tones as oklch lightness, (tone + 16) / 116:
+   4 .164, 6 .188, 10 .224, 12 .241, 17 .285, 22 .328, 30 .397, 60 .655, 80 .828, 90 .914
+   c - 0.02: a colour this close to grey has no hue for the browser, and none counts as 0,
+   which is red. The theme's near-black ground came out brown until its chroma went with it. */
+@supports (color: oklch(from red l c h)) {
+  .application.a5e-mancer-app,
+  .chat-message.a5e-chat-card,
+  .am-m3 {
+    --md-primary:                oklch(from var(--am-seed) 0.828 min(c, 0.105) h);
+    --md-on-primary:             oklch(from var(--am-seed) 0.31 min(c, 0.08) h);
+    --md-primary-container:      oklch(from var(--am-seed) 0.42 min(c, 0.1) h);
+    --md-on-primary-container:   oklch(from var(--am-seed) 0.93 min(c, 0.04) h);
+    --md-secondary-container:    oklch(from var(--am-seed) 0.36 min(c, 0.055) h);
+    --md-on-secondary-container: oklch(from var(--am-seed) 0.93 min(c, 0.03) h);
+    --md-surface:                oklch(from var(--am-seed-ground) 0.188 clamp(0, c - 0.02, 0.018) h);
+    --md-surface-low:            oklch(from var(--am-seed-ground) 0.224 clamp(0, c - 0.02, 0.02) h);
+    --md-surface-container:      oklch(from var(--am-seed-ground) 0.245 clamp(0, c - 0.02, 0.021) h);
+    --md-surface-high:           oklch(from var(--am-seed-ground) 0.285 clamp(0, c - 0.02, 0.022) h);
+    --md-surface-highest:        oklch(from var(--am-seed-ground) 0.328 clamp(0, c - 0.02, 0.024) h);
+    --md-on-surface:             oklch(from var(--am-seed-ground) 0.93 clamp(0, c - 0.02, 0.008) h);
+    --md-on-surface-variant:     oklch(from var(--am-seed-ground) 0.83 clamp(0, c - 0.02, 0.014) h);
+    --md-outline:                oklch(from var(--am-seed-ground) 0.655 clamp(0, c - 0.02, 0.018) h);
+    --md-outline-variant:        oklch(from var(--am-seed-ground) 0.397 clamp(0, c - 0.02, 0.022) h);
+  }
+}
+
+/* A card in a light chat: the same seed, Material's light scheme (tones 40, 90, 98...87) */
+.chat-message.a5e-chat-card.theme-light {
+  --md-primary: #6d5e0f;               --md-on-primary: #ffffff;
+  --md-secondary-container: #ede2bc;   --md-on-secondary-container: #211b04;
+  --md-tertiary: #6b4f1d;
+  --md-surface-low: #f9f3e5;           --md-surface-container: #f3eddf;
+  --md-surface-high: #ede7d9;          --md-surface-highest: #e2dccd;
+  --md-on-surface: #1e1b13;            --md-on-surface-variant: #4b4739;
+  --md-outline: #7c7767;               --md-outline-variant: #cdc6b4;
+  --md-error: #ba1a1a;                 --md-error-container: #ffdad6;
+  --md-on-error-container: #93000a;    --md-success: #2f6b31;
+}
+@supports (color: oklch(from red l c h)) {
+  .chat-message.a5e-chat-card.theme-light {
+    --md-primary:                oklch(from var(--am-seed) 0.47 min(c, 0.1) h);
+    --md-secondary-container:    oklch(from var(--am-seed) 0.9 min(c, 0.045) h);
+    --md-on-secondary-container: oklch(from var(--am-seed) 0.25 min(c, 0.04) h);
+    --md-surface-low:            oklch(from var(--am-seed-ground) 0.965 clamp(0, c - 0.02, 0.012) h);
+    --md-surface-container:      oklch(from var(--am-seed-ground) 0.948 clamp(0, c - 0.02, 0.013) h);
+    --md-surface-high:           oklch(from var(--am-seed-ground) 0.93 clamp(0, c - 0.02, 0.014) h);
+    --md-surface-highest:        oklch(from var(--am-seed-ground) 0.895 clamp(0, c - 0.02, 0.016) h);
+    --md-on-surface:             oklch(from var(--am-seed-ground) 0.22 clamp(0, c - 0.02, 0.012) h);
+    --md-on-surface-variant:     oklch(from var(--am-seed-ground) 0.4 clamp(0, c - 0.02, 0.02) h);
+    --md-outline-variant:        oklch(from var(--am-seed-ground) 0.83 clamp(0, c - 0.02, 0.014) h);
+  }
+}
+
+/* ── The window: Foundry's own frame and title bar, as every other window has ── */
+.application.a5e-mancer-app {
+  color: var(--md-on-surface);
+  background: var(--md-surface);
+  border-color: var(--md-outline-variant);
+  border-radius: var(--md-corner-m);
+}
+.application.a5e-mancer-app .window-header {
+  background: var(--md-surface-container);
+  border-block-end: 0;
+  color: var(--md-on-surface);
+}
+.application.a5e-mancer-app .window-header .window-title {
+  color: var(--md-on-surface);
+  text-shadow: none;
+}
+.application.a5e-mancer-app .window-content {
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+  font: 400 0.875rem/1.25rem var(--am-plain-font);
+}
+.application.a5e-mancer-app .window-content :is(input, select, textarea, button, label, legend, p, li, dt, dd, span, small, strong, table):not([class*="fa-"], .am-material-brand) {
+  font-family: inherit;
+}
+
+/* ── Type: Material's scale. !important: the theme sets h1-h3 outside any layer ── */
+.application.a5e-mancer-app .window-content :is(h1, h2, h3, h4) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  text-shadow: none;
+  letter-spacing: 0;
+  color: var(--md-on-surface);
+  font-family: var(--am-plain-font) !important;
+}
+.application.a5e-mancer-app .window-content :is(h1, h2) { font-size: 1.125rem; line-height: 1.5rem; font-weight: 600; }
+.application.a5e-mancer-app .window-content h3 { font-size: 1rem; line-height: 1.5rem; font-weight: 600; }
+.application.a5e-mancer-app .window-content h4 { font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; }
+.application.a5e-mancer-app .window-content :is(h2, h3, h4) > i { color: var(--md-tertiary); font-size: 0.9em; }
+.application.a5e-mancer-app .am-hint {
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  font-style: normal;
+  opacity: 1;
+  color: var(--md-on-surface-variant);
+}
+.application.a5e-mancer-app .window-content hr {
+  height: 1px;
+  margin: 0.25rem 0;
+  border: 0;
+  background: var(--md-outline-variant);
+}
+
+/* ── Buttons: tonal by default; one filled button a page ────────────────── */
+.application.a5e-mancer-app .window-content :is(
+  .select-button, .am-shuffle-btn, .am-change-btn, .am-roll-btn, .am-hp-method-btn, .am-hp-roll-btn, .am-wealth-roll-btn,
+  .am-take-tradition, .am-todo-step, .am-sort-btn, .lu-build-toggle, .lu-build-act, .lu-queue-stop, .am-nav-prev, .am-util, .lu-cancel, .lu-roll-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: auto;
+  height: 2.25rem;
+  min-height: 0;
+  padding: 0 1rem;
+  border: 0 !important;
+  border-radius: var(--md-corner-full) !important;
+  background: var(--md-secondary-container) !important;
+  color: var(--md-on-secondary-container) !important;
+  box-shadow: none;
+  text-shadow: none;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-image var(--md-motion), background-color var(--md-motion), color var(--md-motion);
+}
+/* The state layer: the text's own colour laid over the button */
+.application.a5e-mancer-app .window-content :is(button, .am-card, .lu-hp-method, a.item):hover:not(:disabled) {
+  background-image: linear-gradient(color-mix(in srgb, currentColor var(--md-hover), transparent) 0 0) !important;
+}
+.application.a5e-mancer-app .window-content :is(button, .am-card, a.item):active:not(:disabled) {
+  background-image: linear-gradient(color-mix(in srgb, currentColor var(--md-press), transparent) 0 0) !important;
+}
+.application.a5e-mancer-app .window-content :is(button, a.item, .lu-hp-method):focus-visible {
+  outline: 2px solid var(--md-primary);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.application.a5e-mancer-app .window-content button:disabled { opacity: 0.38; cursor: default; }
+
+/* Filled: the way on */
+.application.a5e-mancer-app .window-content :is(.am-nav-next, .am-footer-submit, .lu-submit, .lu-build-levelup) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: auto;
+  height: 2.5rem;
+  min-height: 0;
+  padding: 0 1.5rem;
+  border: 0 !important;
+  border-radius: var(--md-corner-full);
+  background: var(--md-primary) !important;
+  color: var(--md-on-primary) !important;
+  box-shadow: none;
+  text-shadow: none;
+  filter: none;
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.application.a5e-mancer-app .window-content .lu-build-levelup { height: 2rem; padding: 0 1rem; }
+
+/* One of several, and one chosen */
+.application.a5e-mancer-app .window-content .am-hp-method-btn:not(.am-hp-active) { background: transparent !important; color: var(--md-on-surface-variant) !important; box-shadow: inset 0 0 0 1px var(--md-outline-variant); }
+.application.a5e-mancer-app .window-content .am-hp-method-btn.am-hp-active { box-shadow: inset 0 0 0 2px var(--md-primary); }
+
+/* Text buttons: what is seldom needed */
+.application.a5e-mancer-app .window-content :is(.am-util, .lu-cancel, .am-change-btn) {
+  padding: 0 0.75rem;
+  background: transparent !important;
+  color: var(--md-on-surface-variant) !important;
+}
+.application.a5e-mancer-app .window-content .am-change-btn { color: var(--md-primary) !important; }
+
+/* Icon buttons */
+.application.a5e-mancer-app .window-content :is(.am-shuffle-btn, .am-nav-prev, .select-button:has(> i:only-child), .lu-build-act:has(> i:only-child)) {
+  flex: 0 0 auto;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+}
+.application.a5e-mancer-app .window-content .lu-build-act:has(> i:only-child) { width: 2rem; height: 2rem; }
+
+/* ── Fields: outlined, 4px, the outline takes the focus ─────────────────── */
+.application.a5e-mancer-app .window-content :is(input[type="text"], input[type="number"], input[type="search"], input:not([type]), select, textarea) {
+  height: 2.5rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--md-outline-variant) !important;
+  border-radius: var(--md-corner-xs);
+  background: var(--md-surface-container) !important;
+  color: var(--md-on-surface) !important;
+  box-shadow: none !important;
+  font-size: 0.875rem;
+  transition: border-color var(--md-motion);
+}
+.application.a5e-mancer-app .window-content :is(input, select, textarea)::placeholder { color: var(--md-outline); opacity: 1; }
+.application.a5e-mancer-app .window-content :is(input[type="text"], input[type="number"], input:not([type]), select, textarea):hover:not(:focus) { border-color: var(--md-outline) !important; }
+.application.a5e-mancer-app .window-content :is(input[type="text"], input[type="number"], input:not([type]), select, textarea):focus {
+  border-color: var(--md-primary) !important;
+  outline: 1px solid var(--md-primary) !important;
+  outline-offset: -2px;
+}
+.application.a5e-mancer-app .window-content textarea { height: auto; min-height: 5rem; padding: 0.625rem 0.75rem; line-height: 1.25rem; width: 100%; resize: vertical; }
+.application.a5e-mancer-app .window-content :is(.am-input-missing, .am-field-missing input, .am-field-missing select) { border-color: var(--md-error) !important; }
+/* The list a select opens is drawn by the browser and needs plain colours */
+.application.a5e-mancer-app select :is(option, optgroup) { background: var(--md-surface-high) !important; color: var(--md-on-surface) !important; }
+.application.a5e-mancer-app .form-group:has(textarea) { display: flex; flex-direction: column; align-items: stretch; gap: 0.25rem; }
+.application.a5e-mancer-app .form-group:has(textarea) label { flex-shrink: 0; font-size: 0.8125rem; font-weight: 500; color: var(--md-on-surface-variant); }
+.application.a5e-mancer-app :is(.form-row, .art-selection-row) { gap: 0.75rem; margin-block-end: 0.75rem; }
+.application.a5e-mancer-app :is(.form-row, .art-selection-row) > label:first-child { font-weight: 500; color: var(--md-on-surface-variant); }
+
+/* Radios: Material's ring and dot */
+.application.a5e-mancer-app .window-content input[type="radio"] {
+  appearance: none;
+  flex: 0 0 auto;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  border: 2px solid var(--md-on-surface-variant) !important;
+  border-radius: 50% !important;
+  background: transparent;
+  box-shadow: none;
+  opacity: 1;
+  transition: border-color var(--md-motion), box-shadow var(--md-motion);
+}
+.application.a5e-mancer-app .window-content input[type="radio"]::before,
+.application.a5e-mancer-app .window-content input[type="radio"]::after { display: none !important; }
+.application.a5e-mancer-app .window-content input[type="radio"]:checked {
+  border-color: var(--md-primary) !important;
+  background: radial-gradient(circle, var(--md-primary) 0 42%, transparent 48%) !important;
+}
+
+/* ── Filter chips: 8px, a check when chosen ─────────────────────────────── */
+.application.a5e-mancer-app .am-filter-pills { gap: 0.5rem; margin-block-end: 0; }
+.application.a5e-mancer-app .window-content .am-filter-pill {
+  height: 2rem;
+  min-height: 0;
+  padding: 0 0.875rem;
+  gap: 0.375rem;
+  border: 1px solid var(--md-outline-variant) !important;
+  border-radius: var(--md-corner-s);
+  background: transparent !important;
+  color: var(--md-on-surface-variant);
+  box-shadow: none;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+}
+.application.a5e-mancer-app .am-filter-pills-sm .am-filter-pill { height: 1.75rem; padding: 0 0.625rem; font-size: 0.75rem; }
+.application.a5e-mancer-app .window-content .am-filter-pill.am-pill-active {
+  border-color: transparent !important;
+  background: var(--md-secondary-container) !important;
+  color: var(--md-on-secondary-container);
+  font-weight: 600;
+}
+.application.a5e-mancer-app .am-grant-block .am-filter-pill.am-pill-active::before {
+  content: "\f00c";
+  font: 900 0.7rem/1 "Font Awesome 7 Pro", "Font Awesome 6 Pro", "Font Awesome 5 Pro", "Font Awesome 6 Free", sans-serif;
+  color: var(--md-primary);
+}
+.application.a5e-mancer-app .window-content .am-filter-pill.am-pill-used { border-color: var(--md-success) !important; color: var(--md-success); }
+.application.a5e-mancer-app .window-content .am-filter-pill.am-pill-locked { opacity: 0.5; border-style: dashed !important; border-color: var(--md-outline) !important; }
+
+/* How much of a choice is made */
+.application.a5e-mancer-app .window-content .am-counter-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 1.5rem;
+  padding: 0 0.625rem;
+  border: 0 !important;
+  border-radius: var(--md-corner-full);
+  background: var(--md-surface-highest) !important;
+  color: var(--md-on-surface-variant) !important;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.application.a5e-mancer-app .window-content .am-counter-badge.am-badge-pending { background: var(--md-error-container) !important; color: var(--md-on-error-container) !important; }
+.application.a5e-mancer-app .window-content .am-counter-badge.am-badge-success { background: color-mix(in srgb, var(--md-success) 20%, transparent) !important; color: var(--md-success) !important; }
+
+/* ── Cards: filled, 12px; the chosen one is tonal with a check ──────────── */
+.application.a5e-mancer-app .am-card-grid { grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); grid-auto-rows: max-content; gap: 0.5rem; padding: 2px; }
+.application.a5e-mancer-app .window-content .am-card {
+  position: relative;
+  gap: 0.5rem;
+  height: auto;
+  min-height: 6.25rem;
+  padding: 0.75rem 0.5rem;
+  border: 0 !important;
+  border-radius: var(--md-corner-m);
+  background: var(--md-surface-container) !important;
+  color: var(--md-on-surface);
+  box-shadow: none;
+  transform: none;
+  transition: background-color var(--md-motion), box-shadow var(--md-motion);
+}
+.application.a5e-mancer-app .window-content .am-card:hover:not(:disabled, .am-card-known, .am-card-granted) { background-color: var(--md-surface-high) !important; }
+.application.a5e-mancer-app .window-content .am-card :is(img, .am-card-img) {
+  float: none;
+  flex: 0 0 auto;
+  width: 3rem;
+  height: 3rem;
+  margin: 0;
+  border: 0 !important;
+  border-radius: var(--md-corner-s);
+  box-shadow: none;
+}
+.application.a5e-mancer-app .window-content .am-card-name { font-size: 0.8125rem; font-weight: 600; line-height: 1.125rem; }
+.application.a5e-mancer-app .window-content .am-card:is(.am-card-selected, .am-card-selected-spell) {
+  background: var(--md-secondary-container) !important;
+  color: var(--md-on-secondary-container);
+  box-shadow: inset 0 0 0 2px var(--md-primary);
+}
+.application.a5e-mancer-app .window-content .am-card:is(.am-card-selected, .am-card-selected-spell)::after {
+  content: "\f00c";
+  position: absolute;
+  inset: 0.375rem 0.375rem auto auto;
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+  font: 900 0.65rem/1 "Font Awesome 7 Pro", "Font Awesome 6 Pro", "Font Awesome 5 Pro", "Font Awesome 6 Free", sans-serif;
+}
+/* The badge says it: the small check under the name would say it twice */
+.application.a5e-mancer-app .am-card-selected .am-card-meta:has(> .am-known-pip:only-child) { display: none; }
+.application.a5e-mancer-app .window-content .am-card.am-card-known { background: var(--md-surface-low) !important; opacity: 0.5; }
+.application.a5e-mancer-app .window-content .am-card.am-card-granted { background: transparent !important; box-shadow: inset 0 0 0 1px var(--md-outline-variant); }
+.application.a5e-mancer-app .am-known-pip { color: var(--md-success); }
+.application.a5e-mancer-app .am-card-meta { gap: 0.25rem; margin: 0; }
+.application.a5e-mancer-app :is(.am-degree-pip, .am-level-pip, .am-cantrip-pip) {
+  min-width: 1.25rem;
+  width: auto;
+  height: 1.25rem;
+  padding: 0 0.375rem;
+  border: 0;
+  border-radius: var(--md-corner-full);
+  background: var(--md-surface-highest);
+  color: var(--md-on-surface-variant);
+  font-size: 0.6875rem;
+}
+.application.a5e-mancer-app :is(.am-ex-cost, .am-conc-tag) { font-size: 0.6875rem; }
+
+/* Search: a pill with its glass */
+.application.a5e-mancer-app .am-card-search-row { position: relative; gap: 0.5rem; }
+.application.a5e-mancer-app .am-card-search-row:has(> .am-card-search:first-child)::before {
+  content: "\f002";
+  position: absolute;
+  inset-inline-start: 1rem;
+  z-index: 1;
+  color: var(--md-on-surface-variant);
+  font: 900 0.875rem/1 "Font Awesome 7 Pro", "Font Awesome 6 Pro", "Font Awesome 5 Pro", "Font Awesome 6 Free", sans-serif;
+  pointer-events: none;
+}
+.application.a5e-mancer-app .window-content input.am-card-search {
+  height: 2.5rem;
+  border-color: transparent !important;
+  border-radius: var(--md-corner-full);
+  background: var(--md-surface-high) !important;
+}
+.application.a5e-mancer-app .window-content .am-card-search-row > input.am-card-search:first-child { padding-inline-start: 2.625rem; }
+
+/* ── Groups: a tone of their own, no line round them ────────────────────── */
+.application.a5e-mancer-app :is(.am-grant-block, .am-hp-picker, .am-archetype-picker, .am-equipment-choice-group, .review-section, .am-maneuver-summary-box, .am-equipment-raw) {
+  margin: 0;
+  padding: 1rem;
+  border: 0 !important;
+  border-radius: var(--md-corner-m);
+  background: var(--md-surface-low) !important;
+}
+.application.a5e-mancer-app .am-grant-block .am-grant-head { margin-bottom: 0.625rem; }
+.application.a5e-mancer-app .am-grant-block .am-grant-label { font-size: 0.875rem; font-weight: 600; color: var(--md-on-surface); }
+.application.a5e-mancer-app .am-grant-block .am-hint { margin: 0 0 0.625rem; }
+.application.a5e-mancer-app .am-grant-block .am-card,
+.application.a5e-mancer-app .am-archetype-picker .am-card { background: var(--md-surface-high) !important; }
+.application.a5e-mancer-app .am-grant-block .am-card.am-card-granted { background: transparent !important; }
+
+.application.a5e-mancer-app .window-content .a5e-enricher { color: var(--md-on-surface); background: var(--md-surface-highest); border-color: transparent; }
+
+/* The words of an item: longform, on the lowest tone */
+.application.a5e-mancer-app :is(.am-description-panel, .am-inline-description, .lu-item-description) {
+  padding: 0.875rem 1rem;
+  border: 0 !important;
+  border-radius: var(--md-corner-m);
+  background: var(--md-surface-low) !important;
+  color: var(--md-on-surface-variant);
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+}
+.application.a5e-mancer-app :is(.am-description-panel, .am-inline-description) :is(h1, h2, h3, h4) { margin-block: 0.625rem 0.25rem; font-size: 0.875rem !important; line-height: 1.25rem; color: var(--md-tertiary) !important; }
+.application.a5e-mancer-app :is(.am-description-panel, .am-inline-description) table { border: 0; background: transparent; }
+.application.a5e-mancer-app :is(.am-description-panel, .am-inline-description) :is(th, td) { border-color: var(--md-outline-variant); }
+
+.application.a5e-mancer-app * { scrollbar-width: thin; scrollbar-color: var(--md-outline-variant) transparent; }
+
+/* ==========================================================================
+   The builder
+   ========================================================================== */
+
+.application.am-builder .window-content {
+  grid-template-columns: 14rem minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+/* The steps: a navigation drawer the height of the window */
+.application.am-builder [data-application-part="tabs"] {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  border: 0;
+  background: var(--md-surface-low);
+}
+.application.am-builder .am-progress { padding: 1rem 1.25rem 0.75rem; }
+.application.am-builder .am-progress-text { display: flex; justify-content: space-between; font-size: 0.75rem; font-weight: 600; line-height: 1rem; color: var(--md-on-surface-variant); }
+.application.am-builder .am-progress-bar { height: 4px; margin-block-start: 0.5rem; border-radius: 2px; background: var(--md-surface-highest); overflow: hidden; }
+.application.am-builder .am-progress-bar > i { display: block; width: calc(var(--am-steps-done, 0) * 1%); height: 100%; border-radius: 2px; background: var(--md-primary); transition: width 400ms cubic-bezier(0.2, 0, 0, 1); }
+
+.application.am-builder .am-app-nav nav.tabs { gap: 2px; padding: 0 0.75rem 0.75rem; }
+.application.am-builder .am-app-nav a.item {
+  height: 2.5rem;
+  padding: 0 0.75rem 0 1rem;
+  gap: 0.75rem;
+  border: 0;
+  border-radius: var(--md-corner-full);
+  color: var(--md-on-surface-variant);
+  transition: background-color var(--md-motion), color var(--md-motion);
+}
+.application.am-builder .am-app-nav a.item.active { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.application.am-builder .am-app-nav a.item .am-step-icon { width: 1.125rem; font-size: 0.9375rem; opacity: 1; }
+.application.am-builder .am-app-nav a.item.active .am-step-icon { color: var(--md-primary); }
+.application.am-builder .am-app-nav a.item .am-step-label { font-size: 0.875rem; font-weight: 500; }
+.application.am-builder .am-app-nav a.item.active .am-step-label { font-weight: 600; }
+.application.am-builder .am-app-nav a.item.am-step-todo .am-step-dot { min-width: 1.25rem; height: 1.25rem; border-radius: var(--md-corner-full); background: var(--md-error-container); color: var(--md-on-error-container); font-size: 0.6875rem; }
+.application.am-builder .am-app-nav a.item.am-step-done .am-step-dot::before { color: var(--md-success); }
+.application.am-builder .am-app-nav a.item.am-step-na { opacity: 0.38; }
+
+/* The way on, at the bottom right where a wizard has it */
+.application.am-builder [data-application-part="footer"] {
+  grid-column: 2;
+  grid-row: 2;
+  border: 0;
+  background: var(--md-surface-container);
+}
+.application.am-builder .am-app-footer footer { padding: 0; }
+.application.am-builder .am-footer-container { display: flex; flex-direction: row; align-items: center; gap: 0.5rem; padding: 0.5rem 1rem 0.5rem 0.75rem; }
+.application.am-builder .am-sidebar-util-row { flex: 1 1 auto; width: auto; gap: 0; }
+.application.am-builder .window-content .am-sidebar-util-row button { flex: 0 0 auto; flex-direction: row; gap: 0.5rem; height: 2.25rem; padding: 0 0.75rem; }
+.application.am-builder .window-content .am-sidebar-util-row button span { font-size: 0.8125rem; font-weight: 500; }
+.application.am-builder .am-sidebar-nav-row { flex: 0 0 auto; width: auto; gap: 0.5rem; }
+
+/* A page: its heading, what it is about, the choices. No frame. */
+.application.am-builder .am-app-tab-content { grid-column: 2; grid-row: 1; padding: 1.25rem 1.5rem 1.5rem; background: var(--md-surface); }
+.application.am-builder .am-app-tab-content fieldset {
+  min-width: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: none;
+}
+.application.am-builder .am-app-tab-content legend {
+  display: block;
+  float: none;
+  padding: 0;
+  margin: 0 0 0.5rem;
+  color: var(--md-tertiary);
+  font: 400 1.75rem/2rem var(--am-brand-font) !important;
+  text-shadow: none;
+}
+.application.am-builder .am-app-tab-content fieldset > p { margin: 0 0 1rem; color: var(--md-on-surface-variant); }
+.application.am-builder .am-app-tab-content fieldset > :is(h2, h3) { margin: 1.25rem 0 0.75rem; }
+.application.am-builder .am-app-tab-content fieldset > hr { display: none; }
+.application.am-builder .am-card-browser { gap: 0.75rem; }
+.application.am-builder .am-card-browser > .am-hint { margin: 0; }
+.application.am-builder .am-card-browser .am-card-search-row { top: -1.25rem; padding-block: 0.5rem; background: var(--md-surface); }
+
+/* The chosen item: a wide card at the top of what it asks */
+.application.am-builder .am-detail-view { gap: 0.75rem; }
+.application.am-builder .am-detail-view > hr { display: none; }
+.application.am-builder .am-detail-view > h3 { margin-block-start: 0.5rem; }
+.application.am-builder .am-detail-header { padding: 0.75rem 0.75rem 0.75rem 1rem; gap: 1rem; border: 0; border-radius: var(--md-corner-m); background: var(--md-secondary-container); }
+.application.am-builder .am-detail-img { width: 3.5rem; height: 3.5rem; border: 0 !important; border-radius: var(--md-corner-s); }
+.application.am-builder .am-detail-name { color: var(--md-on-secondary-container); font: 400 1.75rem/2rem var(--am-brand-font) !important; }
+
+/* Scores: a card each */
+.application.am-builder .roll-method-selector { gap: 0.75rem; }
+.application.am-builder .roll-method-selector label { flex: 0 0 auto; color: var(--md-on-surface-variant); font-weight: 500; }
+.application.am-builder .ability-container { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.5rem; margin-block-start: 0.75rem; }
+.application.am-builder .ability-block { min-width: 0; gap: 0.375rem; padding: 0.875rem 0.5rem 0.625rem; border-radius: var(--md-corner-m); background: var(--md-surface-container); }
+.application.am-builder .ability-block .ability-label { font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.03em; color: var(--md-tertiary); }
+.application.am-builder .ability-block .ability-full-label { font-size: 0.75rem; opacity: 1; color: var(--md-on-surface-variant); }
+.application.am-builder .window-content .ability-block :is(.ability-dropdown, .ability-score, .current-score) { height: 2.75rem; font-size: 1.25rem; font-weight: 600; }
+.application.am-builder .ability-block .current-score { display: grid; place-items: center; min-width: 2rem; }
+.application.am-builder .window-content .adjust-button { width: 1.75rem; height: 1.75rem; min-height: 0; padding: 0; border: 0 !important; border-radius: 50%; background: var(--md-secondary-container) !important; color: var(--md-on-secondary-container) !important; }
+.application.am-builder .am-pool-chip { padding: 0.25rem 0.625rem; border: 0; border-radius: var(--md-corner-s); background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+
+/* Equipment */
+.application.am-builder .window-content .am-equipment-section > :is(h2, h3) { margin-block: 1.25rem 0.5rem; }
+.application.am-builder .window-content .am-equipment-section:first-of-type > h2 { margin-block-start: 0.5rem; }
+.application.am-builder .am-equipment-choice-group .am-hint, .application.am-builder .am-equipment-choice-group > :first-child { margin-block-end: 0.75rem; }
+.application.am-builder .am-equipment-options { gap: 0.5rem; }
+.application.am-builder .am-equipment-option { border: 1px solid var(--md-outline-variant); border-radius: var(--md-corner-s); }
+.application.am-builder .am-equipment-option.am-selected { border-color: transparent; background: var(--md-secondary-container); box-shadow: inset 0 0 0 2px var(--md-primary); }
+.application.am-builder .window-content .am-equipment-option-btn { min-height: 2.5rem; border: 0; border-radius: inherit; background: transparent; box-shadow: none; }
+
+/* Biography */
+.application.am-builder .window-content [data-tab="biography"] section > h2 { margin: 1.25rem 0 0.75rem; }
+.application.am-builder .window-content [data-tab="biography"] section:first-of-type > h2 { margin-block-start: 0.25rem; }
+.application.am-builder .window-content [data-tab="biography"] .form-group > label { display: block; margin-block-end: 0.25rem; font-size: 0.8125rem; font-weight: 500; color: var(--md-on-surface-variant); }
+
+/* Review */
+.application.am-builder .review-header { gap: 1rem; margin-block-end: 1rem; padding: 1rem; border-radius: var(--md-corner-m); background: var(--md-secondary-container); }
+.application.am-builder .review-header .character-portrait img { border: 0; border-radius: var(--md-corner-m); }
+.application.am-builder .window-content .review-header .character-name-display { color: var(--md-on-secondary-container); font: 400 1.75rem/2rem var(--am-brand-font) !important; }
+.application.am-builder .review-sections { gap: 0.75rem; }
+.application.am-builder .review-section h3 { margin: 0 0 0.75rem; }
+.application.am-builder .review-rows dt { font-weight: 500; opacity: 1; color: var(--md-on-surface-variant); }
+.application.am-builder .am-review-todo { box-shadow: inset 0 0 0 1px var(--md-error); }
+.application.am-builder .window-content .am-todo-step { height: 2rem; }
+.application.am-builder .abilities-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.application.am-builder .abilities-grid .ability-review-item { border: 0; border-radius: var(--md-corner-s); background: var(--md-surface-high); }
+.application.am-builder .abilities-grid .ability-review-item .score { color: var(--md-on-surface); }
+.application.am-builder .abilities-grid .ability-review-item .abbr { opacity: 1; color: var(--md-tertiary); }
+.application.am-builder.am-busy::after { padding: 1rem 1.5rem; border: 0; border-radius: var(--md-corner-l); background: var(--md-surface-high); color: var(--md-on-surface); box-shadow: 0 8px 24px rgb(0 0 0 / 0.5); }
+
+/* ==========================================================================
+   The pickers: maneuvers, spells, feats
+   ========================================================================== */
+
+/* What narrows the list: a drawer. What is in it: cards. The way on: a bar below. */
+.application.a5e-mancer-app :is(.am-maneuver-layout, .am-spell-layout) { grid-template-columns: 14rem minmax(0, 1fr); }
+.application.a5e-mancer-app :is(.am-maneuver-sidebar, .am-spell-sidebar) { gap: 1rem; padding: 1rem 0.75rem; border: 0; background: var(--md-surface-low); }
+.application.a5e-mancer-app .window-content .am-sidebar-section h4 { margin: 0 0 0.375rem; padding-inline: 0.5rem; font-size: 0.75rem; line-height: 1rem; text-transform: none; opacity: 1; color: var(--md-on-surface-variant); }
+.application.a5e-mancer-app .window-content .am-tradition-btn {
+  justify-content: flex-start;
+  gap: 0.5rem;
+  height: auto;
+  min-height: 2rem;
+  padding: 0.25rem 0.625rem;
+  border: 0;
+  border-radius: var(--md-corner-l);
+  background: transparent;
+  color: var(--md-on-surface);
+  box-shadow: none;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+  white-space: normal;
+}
+.application.a5e-mancer-app .window-content .am-tradition-btn > span { flex: 1 1 auto; min-width: 0; text-align: start; }
+.application.a5e-mancer-app .window-content .am-tradition-btn > small { font-size: 0.6875rem; opacity: 1; color: var(--md-outline); }
+.application.a5e-mancer-app .window-content .am-tradition-btn.am-unknown-tradition { opacity: 1; color: var(--md-on-surface-variant); }
+.application.a5e-mancer-app .window-content .am-tradition-btn.am-active { background: var(--md-secondary-container); color: var(--md-on-secondary-container); font-weight: 600; }
+
+.application.a5e-mancer-app :is(.am-level-filters, .am-school-filters, .am-degree-filters) { flex-flow: row wrap; gap: 0.375rem; padding-inline: 0.5rem; }
+.application.a5e-mancer-app .window-content :is(.am-level-btn, .am-school-btn, .am-secondary-school-btn, .am-degree-btn, .am-sort-btn) {
+  flex: 0 0 auto;
+  width: auto;
+  height: 1.875rem;
+  min-height: 0;
+  padding: 0 0.625rem;
+  gap: 0.375rem;
+  border: 1px solid var(--md-outline-variant) !important;
+  border-radius: var(--md-corner-s) !important;
+  background: transparent !important;
+  color: var(--md-on-surface-variant) !important;
+  box-shadow: none;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1rem;
+}
+.application.a5e-mancer-app .window-content :is(.am-level-btn, .am-school-btn, .am-secondary-school-btn, .am-degree-btn, .am-sort-btn).am-active { border-color: transparent !important; background: var(--md-secondary-container) !important; color: var(--md-on-secondary-container) !important; font-weight: 600; }
+.application.a5e-mancer-app .am-sort-btn i { margin: 0; }
+.application.a5e-mancer-app .am-spell-counters { padding: 0.625rem 0.75rem; border-radius: var(--md-corner-m); background: var(--md-surface-high); }
+.application.a5e-mancer-app .am-spell-counters:not(:has(*)) { display: none; }
+.application.a5e-mancer-app .am-counter-row { font-size: 0.8125rem; font-weight: 600; }
+.application.a5e-mancer-app .am-known-list { gap: 0.375rem; padding-inline: 0.5rem; }
+.application.a5e-mancer-app .am-known-item { gap: 0.5rem; }
+.application.a5e-mancer-app .am-known-item img { width: 1.5rem; height: 1.5rem; border-radius: var(--md-corner-xs); }
+
+.application.a5e-mancer-app :is(.am-maneuver-main, .am-spell-main) { gap: 0.75rem; padding: 1rem 0.5rem 0 1rem; }
+.application.a5e-mancer-app :is(.am-maneuver-toolbar, .am-spell-toolbar) { margin: 0; padding-inline-end: 0.5rem; }
+.application.a5e-mancer-app .window-content :is(input.am-search-input, input.am-feat-search) { height: 2.5rem; padding-inline: 1.125rem; border-color: transparent !important; border-radius: var(--md-corner-full); background: var(--md-surface-high) !important; }
+.application.a5e-mancer-app .am-slot-counter { color: var(--md-primary); font-size: 0.875rem; }
+.application.a5e-mancer-app :is(.am-maneuver-grid, .am-spell-grid) { grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); grid-auto-rows: max-content; gap: 0.5rem; padding: 2px 0.375rem 1rem 2px; }
+.application.a5e-mancer-app .window-content :is(.am-maneuver-card, .am-spell-card) {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
+  align-items: start;
+  gap: 0.125rem 0.75rem;
+  height: auto;
+  min-height: 5.25rem;
+  margin: 0;
+  padding: 0.75rem;
+  border: 0;
+  border-radius: var(--md-corner-m);
+  background: var(--md-surface-container);
+  overflow: visible;
+  transform: none;
+  transition: background-color var(--md-motion), box-shadow var(--md-motion);
+}
+.application.a5e-mancer-app .window-content :is(.am-maneuver-card, .am-spell-card):hover:not(.am-already-known, .am-selected) { background: var(--md-surface-highest); transform: none; }
+.application.a5e-mancer-app .window-content :is(.am-maneuver-card, .am-spell-card):focus-visible { outline: 2px solid var(--md-primary); outline-offset: 1px; }
+.application.a5e-mancer-app .window-content :is(.am-maneuver-card, .am-spell-card).am-selected { background: var(--md-secondary-container); box-shadow: inset 0 0 0 2px var(--md-primary); }
+.application.a5e-mancer-app .window-content :is(.am-maneuver-card, .am-spell-card).am-already-known { opacity: 0.5; background: var(--md-surface-low); }
+.application.a5e-mancer-app :is(.am-maneuver-card-header, .am-spell-card-header) { display: contents; }
+.application.a5e-mancer-app :is(.am-maneuver-card-header, .am-spell-card-header) > img { grid-area: 1 / 1 / 4 / 2; width: 2.5rem; height: 2.5rem; border-radius: var(--md-corner-s); }
+.application.a5e-mancer-app :is(.am-maneuver-name, .am-spell-name) { grid-area: 1 / 2; font-size: 0.8125rem; font-weight: 600; line-height: 1.125rem; color: var(--md-on-surface); }
+.application.a5e-mancer-app :is(.am-maneuver-tradition, .am-spell-school) { grid-area: 2 / 2; font-size: 0.75rem; line-height: 1rem; }
+.application.a5e-mancer-app :is(.am-maneuver-meta, .am-spell-badges) { grid-area: 3 / 2; align-self: end; gap: 0.25rem; margin-block-start: 0.25rem; }
+.application.a5e-mancer-app .am-badge { height: 1.25rem; padding: 0 0.5rem; gap: 0.25rem; border: 0; border-radius: var(--md-corner-full); background: var(--md-surface-highest); color: var(--md-on-surface-variant); font-size: 0.6875rem; font-weight: 600; }
+.application.a5e-mancer-app .am-selected .am-badge { background: color-mix(in srgb, var(--md-on-surface) 12%, transparent); color: var(--md-on-secondary-container); }
+.application.a5e-mancer-app .am-badge.am-badge-gold i { color: var(--md-tertiary); }
+.application.a5e-mancer-app .am-badge.am-badge-success { color: var(--md-success); }
+
+.application.a5e-mancer-app :is(.am-maneuver-footer, .am-spell-footer) { flex-shrink: 0; justify-content: flex-end; gap: 0.5rem; padding: 0.625rem 1rem; border: 0; background: var(--md-surface-container); }
+.application.a5e-mancer-app :is(.am-maneuver-footer, .am-spell-footer) > :is(.am-maneuver-cancel, .am-spell-cancel) { margin-inline-end: auto; }
+.application.a5e-mancer-app .window-content :is(.am-maneuver-cancel, .am-spell-cancel) { width: auto; height: 2.5rem; padding: 0 0.75rem; border: 0; border-radius: var(--md-corner-full); background: transparent; color: var(--md-on-surface-variant); box-shadow: none; font-size: 0.875rem; font-weight: 600; }
+.application.a5e-mancer-app .window-content :is(.am-maneuver-unlock, .am-feat-pager button) { width: 2.5rem; height: 2.5rem; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--md-on-surface-variant); box-shadow: none; }
+.application.a5e-mancer-app .window-content .am-maneuver-unlock.am-active { background: var(--md-secondary-container); color: var(--md-primary); }
+
+/* The list takes the room there is; what a feat says and the way on stay under it */
+.application.am-feat-dialog .window-content { display: flex; flex-direction: column; padding: 1rem 1rem 0; overflow: hidden; }
+.application.am-feat-dialog .am-feat-dialog-body { flex: 1 1 auto; min-height: 0; gap: 0.75rem; }
+.application.am-feat-dialog .am-feat-dialog-body > * { flex-shrink: 0; }
+.application.am-feat-dialog .am-feat-dialog-body > .am-card-grid { flex: 1 1 8rem; min-height: 8rem; max-height: none; }
+.application.am-feat-dialog .am-feat-dialog-body > .am-inline-description { height: 5.5rem; min-height: 0; max-height: 35vh; }
+.application.am-feat-dialog .am-feat-dialog-footer { position: static; margin: 0 -1rem; padding: 0.625rem 1rem; border: 0; background: var(--md-surface-container); }
+.application.a5e-mancer-app :is(.am-feat-controls, .am-feat-sorts, .am-feat-unchecked, .am-feat-pager) { gap: 0.5rem; margin: 0; }
+.application.a5e-mancer-app .am-card-pre { font-size: 0.6875rem; line-height: 0.9375rem; color: var(--md-on-surface-variant); }
+.application.a5e-mancer-app .am-card-pre.am-card-pre-fail { color: var(--md-error); }
+
+/* ==========================================================================
+   The level-up window
+   ========================================================================== */
+
+.application.am-levelup-dialog .window-content { padding: 1rem 1rem 0 !important; }
+.application.am-levelup-dialog .am-levelup-content.lu-with-levels { grid-template-columns: 12.5rem minmax(0, 1fr); gap: 1rem; }
+.application.am-levelup-dialog .lu-levels { gap: 2px; padding: 0.5rem; border: 0; border-radius: var(--md-corner-l); background: var(--md-surface-low); }
+.application.am-levelup-dialog .window-content button.lu-levels-title { height: 2.5rem; margin: 0; padding: 0 0.75rem; border: 0 !important; border-radius: var(--md-corner-full); color: var(--md-on-surface); font-size: 0.875rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.application.am-levelup-dialog .window-content .lu-level { height: 2.5rem; padding: 0 0.75rem 0 0.375rem; gap: 0.625rem; border: 0 !important; border-radius: var(--md-corner-full); box-shadow: none; color: var(--md-on-surface-variant); font-size: 0.875rem; }
+.application.am-levelup-dialog .window-content .lu-level .lu-level-name { font-weight: 500; }
+.application.am-levelup-dialog .window-content .lu-level.lu-level-active { background: var(--md-secondary-container) !important; color: var(--md-on-secondary-container); }
+.application.am-levelup-dialog .lu-level-n { flex-basis: 1.75rem; height: 1.75rem; border: 0; background: var(--md-surface-highest); color: var(--md-on-surface-variant); font-size: 0.75rem; font-weight: 600; }
+.application.am-levelup-dialog .lu-level-active .lu-level-n { background: var(--md-primary); color: var(--md-on-primary); }
+
+/* What to do with the level: a segmented button */
+.application.am-levelup-dialog .lu-mode-toggle { gap: 0; padding: 0; border: 1px solid var(--md-outline-variant); border-radius: var(--md-corner-full); background: transparent; overflow: hidden; }
+.application.am-levelup-dialog .window-content .lu-mode-btn { height: 2.375rem; min-height: 0; border: 0; border-radius: 0; background: transparent; color: var(--md-on-surface-variant); box-shadow: none; padding: 0 0.5rem; font-size: 0.8125rem; font-weight: 500; white-space: nowrap; }
+.application.am-levelup-dialog .window-content .lu-mode-btn + .lu-mode-btn { border-inline-start: 1px solid var(--md-outline-variant); }
+.application.am-levelup-dialog .window-content .lu-mode-btn.lu-mode-active { background: var(--md-secondary-container); color: var(--md-on-secondary-container); font-weight: 600; }
+.application.am-levelup-dialog .window-content .lu-mode-btn.lu-mode-down.lu-mode-active { background: var(--md-error-container); color: var(--md-on-error-container); }
+
+/* Which level this is */
+.application.am-levelup-dialog .lu-hero { align-items: center; padding: 0.875rem 1.25rem; border: 0; border-radius: var(--md-corner-l); background: var(--md-primary-container); box-shadow: none; }
+.application.am-levelup-dialog .lu-hero-level { color: var(--md-on-primary-container); font: 400 2rem/2.25rem var(--am-brand-font) !important; letter-spacing: 0; text-shadow: none; }
+.application.am-levelup-dialog .lu-hero-class { color: var(--md-on-primary-container); font-size: 1rem; font-weight: 500; }
+.application.am-levelup-dialog .lu-hero-class i { color: inherit; opacity: 0.8; }
+
+/* The steps of this level */
+.application.am-levelup-dialog .lu-current { gap: 0.75rem; margin-block-start: 0; }
+.application.am-levelup-dialog .lu-section:not(.lu-mode-section),
+.application.am-levelup-dialog .lu-current > .lu-section { padding: 1rem 1.25rem 1.25rem; border: 0; border-radius: var(--md-corner-l); background: var(--md-surface-low); box-shadow: none; }
+.application.am-levelup-dialog .window-content .lu-section h3 { gap: 0.75rem; margin: 0 0 0.875rem; padding: 0; border: 0; font-size: 1rem; font-weight: 600; letter-spacing: 0; color: var(--md-on-surface); }
+.application.am-levelup-dialog .lu-current section > h3::before { width: 1.75rem; height: 1.75rem; border: 0; background: var(--md-tertiary); color: var(--md-surface); box-shadow: none; font-size: 0.8125rem; font-weight: 700; }
+.application.am-levelup-dialog .lu-section .form-row > label { font-weight: 500; }
+.application.am-levelup-dialog .window-content .lu-up-to { gap: 0.5rem; font-size: 0.875rem; font-weight: 500; }
+.application.am-levelup-dialog .window-content .lu-up-to select { height: 2.25rem; min-width: 5rem; padding: 0 0.625rem; }
+.application.am-levelup-dialog .lu-badge { height: 2rem; padding: 0 0.75rem; border: 0; border-radius: var(--md-corner-s); background: var(--md-surface-high); color: var(--md-on-surface); font-size: 0.8125rem; font-weight: 600; }
+.application.am-levelup-dialog .lu-badge-gold { color: var(--md-tertiary); }
+.application.am-levelup-dialog .lu-badge-red { background: var(--md-error-container); color: var(--md-on-error-container); }
+.application.am-levelup-dialog .lu-section .am-grant-block { background: var(--md-surface-container) !important; }
+
+/* Hit points: four ways, one chosen */
+.application.am-levelup-dialog .lu-hp-methods { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+/* What was rolled ("5 + 3 CON = 8 HP") is longer than the room beside the name: it goes under it */
+.application.am-levelup-dialog .lu-method-content { flex-wrap: wrap; min-width: 0; gap: 0.25rem 0.5rem; }
+.application.am-levelup-dialog .window-content .lu-hp-method { min-height: 3.5rem; gap: 0.75rem; padding: 0.5rem 1rem; border: 0; border-radius: var(--md-corner-m); background: var(--md-surface-container); color: var(--md-on-surface); }
+.application.am-levelup-dialog .lu-hp-method .lu-method-title { font-size: 0.875rem; font-weight: 600; white-space: nowrap; }
+.application.am-levelup-dialog .window-content .lu-hp-method .lu-roll-btn { height: 2rem; min-height: 0; padding: 0 0.75rem; }
+.application.am-levelup-dialog .window-content .lu-hp-method.lu-selected .lu-roll-btn { background: var(--md-primary) !important; color: var(--md-on-primary) !important; }
+.application.am-levelup-dialog .lu-hp-method .lu-roll-result { min-width: 0; }
+.application.am-levelup-dialog .lu-hp-method :is(.lu-method-value, .lu-roll-result) { font-size: 0.9375rem; font-weight: 600; white-space: nowrap; color: var(--md-primary); }
+.application.am-levelup-dialog .window-content .lu-hp-method .lu-manual-input { flex: 1 1 4rem; min-width: 0; width: 5rem; }
+.application.am-levelup-dialog .window-content .lu-hp-method.lu-selected { background: var(--md-secondary-container); color: var(--md-on-secondary-container); box-shadow: inset 0 0 0 2px var(--md-primary); }
+
+/* The build, the levels had and the levels ahead */
+.application.am-levelup-dialog .lu-section.lu-build-level { gap: 0.625rem; padding: 0.875rem 1rem !important; background: var(--md-surface-low) !important; }
+.application.am-levelup-dialog .lu-section.lu-build-level.lu-build-focus { box-shadow: inset 0 0 0 2px var(--md-primary); }
+.application.am-levelup-dialog .lu-section.lu-build-level.lu-build-future { border: 1px dashed var(--md-outline-variant) !important; background: transparent !important; }
+.application.am-levelup-dialog .lu-build-title { font-weight: 600; color: var(--md-on-surface); }
+.application.am-levelup-dialog .lu-build-chip { min-height: 1.75rem; padding: 0.125rem 0.625rem 0.125rem 0.375rem; border: 0; border-radius: var(--md-corner-s); background: var(--md-surface-high); color: var(--md-on-surface); font-size: 0.8125rem; }
+.application.am-levelup-dialog .lu-build-chip:not(:has(> img)) { padding-inline-start: 0.625rem; }
+.application.am-levelup-dialog .lu-build-chip.lu-build-option { background: transparent; box-shadow: inset 0 0 0 1px var(--md-outline-variant); }
+.application.am-levelup-dialog .lu-past-levels { margin-block-start: 0.75rem; padding: 0.25rem !important; border: 0 !important; background: var(--md-surface-low) !important; border-radius: var(--md-corner-l); }
+.application.am-levelup-dialog .window-content :is(.lu-past-toggle, .am-replace-toggle) { height: 2.5rem; border: 0 !important; border-radius: var(--md-corner-m); background: transparent !important; box-shadow: none; color: var(--md-on-surface-variant); font-size: 0.875rem; font-weight: 500; }
+.application.am-levelup-dialog .lu-ahead { border: 1px dashed var(--md-outline-variant) !important; background: transparent !important; }
+.application.am-levelup-dialog .lu-ahead-head { color: var(--md-tertiary); opacity: 1; letter-spacing: 0; text-transform: none; font-size: 0.875rem; font-weight: 600; }
+
+/* The way out and the way on: a bar as wide as the window */
+.application.am-levelup-dialog .lu-footer {
+  bottom: 0;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.625rem 0;
+  border: 0;
+  border-block-start: 1px solid var(--md-outline-variant);
+  background: var(--md-surface);
+  box-shadow: none;
+}
+.application.am-levelup-dialog .window-content .lu-footer .lu-submit { flex: 0 0 auto; width: auto; }
+.application.am-levelup-dialog .window-content .lu-footer .lu-down-submit { background: var(--md-error) !important; color: #690005 !important; }
+
+/* ==========================================================================
+   a5e's cards in the chat
+   ==========================================================================
+   The card had a bar of solid player colour, two rem of nothing round every rule,
+   and a rule between every two rolls. Here: a quiet line of who and when, the item's
+   name, its facts, and each roll or save a row of its own tone.
+
+   Colours come from whoever paints the card. a5e reads its own variables with
+   !important in the system layer, which no module can beat, so the card is painted
+   by setting those. A message Your Flavor has styled keeps Your Flavor's colours and
+   font (your-flavor.css sets the same variables from its palette): only the shape is
+   ours there. */
+.chat-message.a5e-chat-card:not(.yf-card) {
+  --a5e-chat-card-background:         var(--md-surface-low);
+  --a5e-chat-card-background-whisper: var(--md-surface-container);
+  --a5e-chat-card-background-blind:   var(--md-surface-container);
+  --a5e-chat-card-color:              var(--md-on-surface);
+  --a5e-chat-card-color-medium:       var(--md-on-surface-variant);
+  --a5e-text-color-dark:              var(--md-on-surface);
+  --a5e-text-color-medium:            var(--md-on-surface-variant);
+  --a5e-color-text-dark:              var(--md-on-surface);
+  --a5e-color-text-medium:            var(--md-on-surface-variant);
+  --a5e-chat-card-border-color:       var(--md-outline-variant);
+  --a5e-chat-card-button-background:  var(--md-secondary-container);
+  --a5e-chat-card-indicator-background: var(--md-surface-highest);
+  --a5e-chat-card-damage-apply-background: var(--md-surface-highest);
+  --a5e-chat-card-roll-color-max:     var(--md-success);
+  --a5e-chat-card-roll-color-min:     var(--md-error);
+  --am-row:        var(--md-surface-high);
+  --am-row-accent: var(--md-primary);
+  --am-row-line:   var(--md-outline-variant);
+  --am-card-title: var(--md-tertiary);
+  --am-card-font:  var(--am-plain-font);
+}
+.chat-message.a5e-chat-card.yf-card {
+  --am-row:        color-mix(in srgb, var(--yf-chat-content-text, var(--yf-text-color)) 8%, transparent);
+  --am-row-accent: color-mix(in srgb, var(--yf-chat-content-text, var(--yf-text-color)) 78%, transparent);
+  --am-row-line:   color-mix(in srgb, var(--yf-chat-content-text, var(--yf-text-color)) 22%, transparent);
+  --am-card-title: var(--yf-chat-content-text, var(--yf-text-color));
+  /* A label has to be read, whatever grey the style gives its time stamps */
+  --a5e-chat-card-color-medium: color-mix(in srgb, var(--yf-chat-content-text, var(--yf-text-color)) 78%, transparent) !important;
+}
+/* One font a card: the theme gives every span and button its own, unlayered */
+.chat-message.a5e-chat-card.yf-card :is(.save-prompt, .am-spell-conditions, .a5e-chat-card__footer, .region-template-button),
+.chat-message.a5e-chat-card.yf-card :is(.save-prompt, .am-spell-conditions, .a5e-chat-card__footer, .a5e-chat-card__header, .a5e-summary-wrapper) :is(span, button, time) { font-family: var(--yf-chat-font-family, var(--yf-font-family)) !important; }
+.chat-message.a5e-chat-card.yf-card :is(.a5e-chat-card__header__time, .a5e-chat-card__footer, .a5e-chat-card__footer .spell-level) { color: var(--a5e-chat-card-color-medium) !important; opacity: 1; }
+/* The number is what the card is for: the style's own text colour, not its dimmest */
+.chat-message.a5e-chat-card.yf-card .roll-container .roll:not(.roll--max, .roll--min) { color: var(--yf-chat-content-text, var(--yf-text-color)) !important; }
+.chat-message.a5e-chat-card { border-radius: var(--md-corner-m); overflow: visible; }
+
+/* Who and when. The player's colour is the ring round the portrait. */
+.chat-message.a5e-chat-card .a5e-chat-card__header {
+  gap: 0.5rem;
+  padding: 0.5rem 0.625rem 0.375rem !important;
+  border: 0 !important;
+  font-size: 0.8125rem;
+}
+.chat-message.a5e-chat-card:not(.yf-card) .a5e-chat-card__header { background: none !important; font-family: var(--am-card-font); }
+.chat-message.a5e-chat-card:not(.yf-card) .a5e-chat-card__header :is(.a5e-chat-card__header__title, .a5e-chat-card__header__time, button, button i) { color: var(--md-on-surface-variant) !important; }
+.chat-message.a5e-chat-card .a5e-chat-card__header .a5e-chat-card__header__title { font-size: 0.8125rem; font-weight: 600; line-height: 1.125rem; }
+.chat-message.a5e-chat-card .a5e-chat-card__header__time { font-size: 0.6875rem; opacity: 0.8; }
+.chat-message.a5e-chat-card .a5e-chat-card__header__img { width: 1.75rem; height: 1.75rem; border-radius: 50% !important; object-fit: cover; object-position: top; }
+.chat-message.a5e-chat-card:not(.yf-card) .a5e-chat-card__header__img { box-shadow: 0 0 0 2px var(--a5e-user-background-color, var(--md-outline)); }
+.chat-message.a5e-chat-card .a5e-chat-card__header__buttons { gap: 0; }
+.chat-message.a5e-chat-card .a5e-chat-card__header__buttons button { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; min-height: 0; border-radius: 50%; font-size: 0.75rem; opacity: 0.75; }
+.chat-message.a5e-chat-card .a5e-chat-card__header__buttons button:hover { transform: none !important; opacity: 1; background: color-mix(in srgb, currentColor 14%, transparent) !important; }
+
+/* What: the item, its facts, its words */
+.chat-message.a5e-chat-card .a5e-chat-card__body { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.125rem 0.625rem 0.625rem !important; border: 0 !important; font-size: 0.8125rem; line-height: 1.1875rem; }
+.chat-message.a5e-chat-card:not(.yf-card) .a5e-chat-card__body { font-family: var(--am-card-font); font-weight: 400; }
+.chat-message.a5e-chat-card .a5e-chat-card__body > hr.a5e-rule,
+.chat-message.a5e-chat-card .rolls > hr.a5e-rule,
+.chat-message.a5e-chat-card .prompts > hr.a5e-rule,
+.chat-message.a5e-chat-card .description-block > hr.a5e-rule,
+.chat-message.a5e-chat-card .description-wrapper > hr.a5e-rule { display: none !important; }
+.chat-message.a5e-chat-card .a5e-chat-card__body__header { gap: 0.75rem; padding: 0 !important; border: 0 !important; }
+.chat-message.a5e-chat-card .a5e-chat-card__body__header__img { width: 2.5rem; height: 2.5rem; border: 0 !important; border-radius: var(--md-corner-s) !important; object-fit: cover; }
+.chat-message.a5e-chat-card .a5e-chat-card__body__header .a5e-chat-card__body__header__title { margin: 0; color: var(--am-card-title) !important; font-size: 1.125rem !important; line-height: 1.375rem; text-shadow: none; }
+.chat-message.a5e-chat-card:not(.yf-card) .a5e-chat-card__body__header .a5e-chat-card__body__header__title { font: 400 1.5rem/1.625rem var(--am-brand-font) !important; }
+.chat-message.a5e-chat-card .a5e-chat-card__body__header .a5e-chat-card__body__header__subtitle { margin: 0; color: var(--a5e-chat-card-color-medium) !important; font-size: 0.75rem !important; font-style: normal; font-weight: 500; line-height: 1rem; }
+.chat-message.a5e-chat-card:not(.yf-card) :is(.a5e-chat-card__body__header__subtitle, .roll-label) { font-family: var(--am-card-font) !important; }
+.chat-message.a5e-chat-card .a5e-summary-wrapper { gap: 0.25rem; padding: 0; font-size: 0.8125rem; }
+.chat-message.a5e-chat-card .a5e-summary__list { gap: 0.125rem; padding: 0; }
+.chat-message.a5e-chat-card .a5e-summary__list > li { margin: 0; line-height: 1.125rem; }
+.chat-message.a5e-chat-card .a5e-summary__field-header { font-weight: 500; color: var(--a5e-chat-card-color-medium) !important; }
+.chat-message.a5e-chat-card :is(.description-block, .description-wrapper) { gap: 0; padding-block-start: 0.5rem; border-block-start: 1px solid var(--am-row-line); }
+.chat-message.a5e-chat-card :is(.description-block, .description-wrapper) p { margin: 0 0 0.5rem; }
+.chat-message.a5e-chat-card :is(.description-block, .description-wrapper) p:last-child { margin-block-end: 0; }
+
+/* What came of it: a row for each roll, save and effect */
+.chat-message.a5e-chat-card :is(.rolls, .prompts, .prompt-button-wrapper) { gap: 0.375rem; }
+.chat-message.a5e-chat-card .roll-container,
+.chat-message.a5e-chat-card .save-prompt {
+  gap: 0.75rem;
+  width: 100%;
+  height: auto;
+  min-height: 3rem;
+  padding: 0.375rem 0.5rem !important;
+  border: 0 !important;
+  border-radius: var(--md-corner-s);
+  background: var(--am-row) !important;
+}
+.chat-message.a5e-chat-card .save-prompt:hover { background-image: linear-gradient(color-mix(in srgb, currentColor 8%, transparent) 0 0) !important; }
+.chat-message.a5e-chat-card .roll-container .roll { flex: 0 0 auto; width: auto; min-width: 2.75rem; height: 2.25rem; padding: 0 0.375rem; border: 0 !important; border-radius: var(--md-corner-s); overflow: hidden; font-size: 1.25rem; font-variant-numeric: tabular-nums; box-shadow: none !important; }
+/* a5e tints the number by a layer laid over it: under it, the number keeps its colour */
+.chat-message.a5e-chat-card .roll-container .roll { isolation: isolate; }
+.chat-message.a5e-chat-card .roll-container .roll::after { z-index: -1; }
+.chat-message.a5e-chat-card .roll-container .roll--wide { width: 100%; }
+.chat-message.a5e-chat-card:not(.yf-card) .roll-container .roll { background: var(--md-surface-highest); }
+.chat-message.a5e-chat-card .roll-container .roll-label { font-size: 0.8125rem; font-weight: 600; line-height: 1.125rem; }
+.chat-message.a5e-chat-card .roll-container .roll-header { flex: 1 1 auto; min-width: 0; gap: 0.125rem; }
+.chat-message.a5e-chat-card .roll-container .roll-sublabel { font-size: 0.75rem; line-height: 1rem; }
+.chat-message.a5e-chat-card :is(.roll-mode, .expertise-label) { padding: 0.125rem 0.5rem; border: 0; border-radius: var(--md-corner-full); font-size: 0.6875rem; font-weight: 600; }
+.chat-message.a5e-chat-card:not(.yf-card) :is(.roll-mode, .expertise-label) { background: var(--md-secondary-container); color: var(--md-on-secondary-container) !important; }
+.chat-message.a5e-chat-card:not(.yf-card) .roll-mode--disadvantage { background: var(--md-error-container); color: var(--md-on-error-container) !important; }
+.chat-message.a5e-chat-card :is(.roll-mode-button, .damage-menu__button, .healing-button) { display: grid; place-items: center; width: 2rem; height: 2rem; min-height: 0; padding: 0; border: 0 !important; border-radius: 50%; font-size: 0.875rem; }
+.chat-message.a5e-chat-card:not(.yf-card) :is(.roll-mode-button, .damage-menu__button, .healing-button) { background: var(--md-secondary-container); color: var(--md-on-secondary-container) !important; }
+.chat-message.a5e-chat-card .damage-menu .damage-buttons { z-index: 5; padding: 0.375rem 0; border: 0; border-radius: var(--md-corner-s); overflow: hidden; box-shadow: 0 4px 16px rgb(0 0 0 / 0.5); }
+.chat-message.a5e-chat-card:not(.yf-card) .damage-menu .damage-buttons { background: var(--md-surface-highest); }
+.chat-message.a5e-chat-card .damage-menu .damage-buttons__item { height: 2rem; margin: 0; padding: 0 0.75rem; gap: 0.75rem; font-size: 0.8125rem; cursor: pointer; }
+.chat-message.a5e-chat-card:not(.yf-card) .damage-menu .damage-buttons__item:hover { background: color-mix(in srgb, var(--md-on-surface) 10%, var(--md-surface-highest)); }
+.chat-message.a5e-chat-card .save-prompt .icon-wrapper { width: 2.75rem; height: 2.25rem; }
+.chat-message.a5e-chat-card .save-prompt .die { font-size: 1.5rem; color: var(--am-row-accent) !important; }
+.chat-message.a5e-chat-card .save-prompt .title-wrapper { gap: 0.125rem; }
+.chat-message.a5e-chat-card .save-prompt .title { font-size: 0.8125rem; font-weight: 600; line-height: 1.125rem; }
+.chat-message.a5e-chat-card .save-prompt .subtitle { font-size: 0.75rem; line-height: 1rem; }
+.chat-message.a5e-chat-card :is(.region-template-button, .skill-table-button) { justify-content: center; width: 100%; height: 2.25rem; min-height: 0; margin: 0; border: 0 !important; border-radius: var(--md-corner-full); font-size: 0.8125rem; font-weight: 600; }
+.chat-message.a5e-chat-card:not(.yf-card) :is(.region-template-button, .skill-table-button) { background: var(--md-secondary-container); color: var(--md-on-secondary-container) !important; }
+
+/* Our rows: conditions to put on, and who followed */
+.chat-message.a5e-chat-card .am-spell-conditions { gap: 0.375rem; margin: 0; padding: 0 0.625rem 0.625rem; border: 0; }
+.chat-message.a5e-chat-card .am-spell-conditions__label { font-size: 0.75rem; opacity: 1; color: var(--a5e-chat-card-color-medium); }
+.chat-message.a5e-chat-card .am-spell-condition { height: 1.875rem; min-height: 0; padding: 0 0.75rem 0 0.375rem; gap: 0.375rem; border: 1px solid var(--am-row-line) !important; border-radius: var(--md-corner-s) !important; background: transparent !important; font-size: 0.8125rem; font-weight: 600; }
+.chat-message.a5e-chat-card .am-spell-condition:hover { background: var(--am-row) !important; }
+.chat-message.a5e-chat-card .am-fallback .am-spell-condition { padding-inline-start: 0.75rem; }
+
+/* The last line: level, components */
+.chat-message.a5e-chat-card > hr.a5e-rule { display: none !important; }
+.chat-message.a5e-chat-card .a5e-chat-card__footer { gap: 0.5rem; padding: 0 0.625rem 0.625rem; font-size: 0.75rem; }
+.chat-message.a5e-chat-card .a5e-chat-card__footer .component { width: 1.25rem; height: 1.25rem; border-radius: var(--md-corner-xs); font-size: 0.6875rem; font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  .application.a5e-mancer-app .window-content * { transition: none !important; }
+}

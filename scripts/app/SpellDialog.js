@@ -60,7 +60,7 @@ export class SpellDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     id: 'a5e-spell-dialog',
     tag: 'div',
     classes: ['a5e-mancer-app', 'am-app', 'am-spell-dialog'],
-    position: { width: 820, height: 620 },
+    position: { width: 900, height: 660 },
     window: { icon: 'fa-solid fa-sparkles', resizable: true, minimizable: false }
   };
 

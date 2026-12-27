@@ -5,12 +5,8 @@
 
 :root {
   --am-gold:          #d4af37;
-  /* The same gold as channels, because it is used at a dozen different
-     alphas — rgba(212,175,55,.08) through .22 — and each of those was a
-     literal that no palette could reach. */
-  --am-gold-rgb:      212, 175, 55;
-  --am-gold-dim:      rgba(var(--am-gold-rgb), 0.18);
-  --am-gold-border:   rgba(var(--am-gold-rgb), 0.28);
+  --am-gold-dim:      color-mix(in srgb, var(--am-gold) 18%, transparent);
+  --am-gold-border:   color-mix(in srgb, var(--am-gold) 28%, transparent);
   --am-accent:        rgb(88 130 170);
   --am-success:       rgb(143 214 147);
   --am-error:         rgb(255 182 117);
@@ -27,7 +23,7 @@
   --am-bg-hover:      rgba(255, 255, 255, 0.045);
   --am-text-primary:  #e8dcc8;
   --am-text-dim:      rgba(232, 220, 200, 0.55);
-  --am-shadow-gold:   0 0 12px rgba(var(--am-gold-rgb), 0.15);
+  --am-shadow-gold:   0 0 12px color-mix(in srgb, var(--am-gold) 15%, transparent);
 }
 
 /* в”Ђв”Ђ Layout utilities в”Ђв”Ђ */
@@ -106,15 +102,15 @@
   overflow-y: auto;
   overflow-x: hidden;
   background: rgba(10, 5, 0, 0.3);
-  border-right: 1px solid rgba(var(--am-gold-rgb), 0.18);
+  border-right: 1px solid color-mix(in srgb, var(--am-gold) 18%, transparent);
 }
 
 .application.am-builder [data-application-part="footer"] {
   grid-column: 1;
   grid-row: 2;
   background: rgba(10, 5, 0, 0.4);
-  border-right: 1px solid rgba(var(--am-gold-rgb), 0.18);
-  border-top: 1px solid rgba(var(--am-gold-rgb), 0.18);
+  border-right: 1px solid color-mix(in srgb, var(--am-gold) 18%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--am-gold) 18%, transparent);
 }
 
 .application.am-builder .am-app-tab-content {
@@ -170,7 +166,7 @@
     margin: 0;
     border-bottom: none;
     color: #f0e6c8;
-    text-shadow: 0 0 12px rgba(var(--am-gold-rgb), 0.6);
+    text-shadow: 0 0 12px color-mix(in srgb, var(--am-gold) 60%, transparent);
     letter-spacing: 0.05em;
   }
 
@@ -207,7 +203,7 @@
     align-items: center;
     gap: 0.6rem;
     padding: 0.75rem 1rem;
-    border-bottom: 1px solid rgba(var(--am-gold-rgb), 0.2);
+    border-bottom: 1px solid color-mix(in srgb, var(--am-gold) 20%, transparent);
     flex-shrink: 0;
 
     .am-sidebar-icon { font-size: 1.4rem; color: var(--am-gold); }
@@ -238,7 +234,7 @@
     text-shadow: none;
 
     &.active {
-      background: rgba(var(--am-gold-rgb), 0.12);
+      background: color-mix(in srgb, var(--am-gold) 12%, transparent);
       color: var(--am-gold);
       border-left-color: var(--am-gold);
       text-shadow: none;
@@ -381,13 +377,13 @@
   height: 2rem;
   border-radius: 4px !important;
   border: 1px solid var(--am-gold-border) !important;
-  background: rgba(var(--am-gold-rgb), 0.08) !important;
+  background: color-mix(in srgb, var(--am-gold) 8%, transparent) !important;
   color: var(--am-gold) !important;
   cursor: pointer;
   font-size: 0.95rem;
   transition: background 0.15s, border-color 0.15s, transform 0.1s;
   &:hover {
-    background: rgba(var(--am-gold-rgb), 0.22) !important;
+    background: color-mix(in srgb, var(--am-gold) 22%, transparent) !important;
     border-color: var(--am-gold) !important;
     transform: scale(1.1);
   }
@@ -442,7 +438,7 @@
   font-weight: bold;
   border-radius: 4px;
   border: 1px solid var(--am-gold-border);
-  background: rgba(var(--am-gold-rgb), 0.10);
+  background: color-mix(in srgb, var(--am-gold) 10%, transparent);
   color: var(--am-gold);
 }
 
@@ -452,7 +448,7 @@
 }
 
 @keyframes am-score-flash {
-  0%   { background: rgba(var(--am-gold-rgb), 0.55); box-shadow: 0 0 8px var(--am-gold); }
+  0%   { background: color-mix(in srgb, var(--am-gold) 55%, transparent); box-shadow: 0 0 8px var(--am-gold); }
   100% { background: transparent; box-shadow: none; }
 }
 
@@ -468,19 +464,19 @@
   line-height: 1;
   cursor: pointer;
   border: 1px solid var(--am-gold-border) !important;
-  background: rgba(var(--am-gold-rgb), 0.08) !important;
+  background: color-mix(in srgb, var(--am-gold) 8%, transparent) !important;
   color: var(--am-gold);
   padding: 0 !important;
   transition: background 0.15s, border-color 0.15s;
   flex-shrink: 0;
 
   &:hover {
-    background: rgba(var(--am-gold-rgb), 0.22) !important;
+    background: color-mix(in srgb, var(--am-gold) 22%, transparent) !important;
     border-color: var(--am-gold) !important;
   }
 
   &:active {
-    background: rgba(var(--am-gold-rgb), 0.35) !important;
+    background: color-mix(in srgb, var(--am-gold) 35%, transparent) !important;
   }
 }
 
@@ -556,7 +552,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    background: rgba(var(--am-gold-rgb), 0.08);
+    background: color-mix(in srgb, var(--am-gold) 8%, transparent);
     border: 1px solid var(--am-gold);
     border-radius: var(--am-border-radius);
     padding: 0.3rem 0.7rem;
@@ -685,10 +681,10 @@
   flex-shrink: 0;
   padding: 0.3rem 0.6rem;
   border: 1px solid var(--am-gold-border) !important;
-  background: rgba(var(--am-gold-rgb), 0.06) !important;
+  background: color-mix(in srgb, var(--am-gold) 6%, transparent) !important;
   color: var(--am-gold) !important;
   border-radius: var(--am-border-radius);
-  &:hover { background: rgba(var(--am-gold-rgb), 0.18) !important; }
+  &:hover { background: color-mix(in srgb, var(--am-gold) 18%, transparent) !important; }
 }
 
 .am-card-grid {
@@ -701,7 +697,7 @@
   padding: 0.2rem 0.1rem;
   &::-webkit-scrollbar { width: 5px; }
   &::-webkit-scrollbar-track { background: rgba(255,255,255,0.03); }
-  &::-webkit-scrollbar-thumb { background: rgba(var(--am-gold-rgb), 0.2); border-radius: 3px; }
+  &::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--am-gold) 20%, transparent); border-radius: 3px; }
 }
 
 .am-card {
@@ -710,7 +706,7 @@
   align-items: center;
   gap: 0.35rem;
   padding: 0.55rem 0.4rem 0.45rem;
-  border: 2px solid rgba(var(--am-gold-rgb), 0.14) !important;
+  border: 2px solid color-mix(in srgb, var(--am-gold) 14%, transparent) !important;
   border-radius: var(--am-border-radius);
   background: rgba(255,255,255,0.03) !important;
   cursor: pointer;
@@ -732,8 +728,8 @@
   overflow: hidden;
 
   &:hover {
-    border-color: rgba(var(--am-gold-rgb), 0.5) !important;
-    background: rgba(var(--am-gold-rgb), 0.08) !important;
+    border-color: color-mix(in srgb, var(--am-gold) 50%, transparent) !important;
+    background: color-mix(in srgb, var(--am-gold) 8%, transparent) !important;
     color: var(--am-text-primary);
     transform: translateY(-2px);
     box-shadow: 0 3px 10px rgba(0,0,0,0.35);
@@ -741,9 +737,9 @@
 
   &.am-card-selected {
     border-color: var(--am-gold) !important;
-    background: rgba(var(--am-gold-rgb), 0.12) !important;
+    background: color-mix(in srgb, var(--am-gold) 12%, transparent) !important;
     color: var(--am-gold);
-    box-shadow: 0 0 12px rgba(var(--am-gold-rgb), 0.22);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--am-gold) 22%, transparent);
   }
 
   /* Already on the character — visible, but not pickable again */
@@ -879,8 +875,8 @@ img[src*="a5e-mancer/assets/icons/"] {
   align-items: center;
   gap: 1.1rem;
   padding: 0.75rem 1rem;
-  background: rgba(var(--am-gold-rgb), 0.06);
-  border: 1px solid rgba(var(--am-gold-rgb), 0.22);
+  background: color-mix(in srgb, var(--am-gold) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--am-gold) 22%, transparent);
   border-radius: 6px;
 }
 
@@ -889,7 +885,7 @@ img[src*="a5e-mancer/assets/icons/"] {
   height: 5rem;
   object-fit: contain;
   border-radius: 4px;
-  border: 1px solid rgba(var(--am-gold-rgb), 0.3) !important;
+  border: 1px solid color-mix(in srgb, var(--am-gold) 30%, transparent) !important;
   flex-shrink: 0;
   &[src=""], &:not([src]) { opacity: 0.15; }
 }
@@ -915,12 +911,12 @@ img[src*="a5e-mancer/assets/icons/"] {
   font-size: 0.8rem;
   border-radius: 4px !important;
   border: 1px solid var(--am-gold-border) !important;
-  background: rgba(var(--am-gold-rgb), 0.08) !important;
+  background: color-mix(in srgb, var(--am-gold) 8%, transparent) !important;
   color: var(--am-text-muted) !important;
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
   &:hover {
-    background: rgba(var(--am-gold-rgb), 0.18) !important;
+    background: color-mix(in srgb, var(--am-gold) 18%, transparent) !important;
     color: var(--am-gold) !important;
   }
 }
@@ -943,7 +939,7 @@ img[src*="a5e-mancer/assets/icons/"] {
 
   &:has(.am-gift-option:checked) {
     border-color: var(--am-gold);
-    background: rgba(var(--am-gold-rgb), 0.08);
+    background: color-mix(in srgb, var(--am-gold) 8%, transparent);
   }
 }
 
@@ -1080,7 +1076,7 @@ img[src*="a5e-mancer/assets/icons/"] {
 
   &.am-selected {
     border-color: var(--am-gold);
-    background: rgba(var(--am-gold-rgb), 0.1);
+    background: color-mix(in srgb, var(--am-gold) 10%, transparent);
   }
 }
 
@@ -1224,7 +1220,7 @@ img[src*="a5e-mancer/assets/icons/"] {
 
   &:hover { background: rgba(255, 255, 255, 0.06) !important; color: var(--am-text-primary); }
   &.lu-level-active {
-    background: rgba(var(--am-gold-rgb), 0.15) !important;
+    background: color-mix(in srgb, var(--am-gold) 15%, transparent) !important;
     border-color: var(--am-gold) !important;
     color: var(--am-gold);
   }
@@ -1281,7 +1277,7 @@ button.lu-levels-title {
 }
 .lu-section.lu-build-level.lu-build-focus {
   border-color: var(--am-gold) !important;
-  box-shadow: 0 0 0 1px rgba(var(--am-gold-rgb), 0.35);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--am-gold) 35%, transparent);
 }
 /* Not taken yet: there to read, quieter than what the character has */
 .lu-section.lu-build-level.lu-build-future {
@@ -1318,7 +1314,7 @@ button.lu-levels-title {
   line-height: 1;
 }
 .lu-build-act.lu-build-levelup {
-  background: rgba(var(--am-gold-rgb), 0.15) !important;
+  background: color-mix(in srgb, var(--am-gold) 15%, transparent) !important;
   border: 1px solid var(--am-gold) !important;
   color: var(--am-gold);
   font-weight: 700;
@@ -1428,7 +1424,7 @@ button.lu-levels-title {
   align-items: center;
   gap: 0.6rem;
   border-color: var(--am-gold) !important;
-  background: rgba(var(--am-gold-rgb), 0.1) !important;
+  background: color-mix(in srgb, var(--am-gold) 10%, transparent) !important;
   font-weight: 600;
   > span { flex: 1; }
 }
@@ -1514,7 +1510,7 @@ button.lu-levels-title {
   transition: background 0.15s, color 0.15s, border-color 0.15s;
   &:hover { background: rgba(255,255,255,0.07); color: var(--color-text-primary, inherit); }
   &.lu-mode-active {
-    background: rgba(var(--am-gold-rgb), 0.15);
+    background: color-mix(in srgb, var(--am-gold) 15%, transparent);
     border-color: var(--am-gold);
     color: var(--am-gold);
   }
@@ -1624,7 +1620,7 @@ button.lu-levels-title {
 }
 
 .lu-badge-gold {
-  background: rgba(var(--am-gold-rgb), 0.15);
+  background: color-mix(in srgb, var(--am-gold) 15%, transparent);
   border-color: var(--am-gold);
   color: var(--am-gold);
 }
@@ -1718,10 +1714,10 @@ button.lu-levels-title {
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s;
 
-  &:hover { background: rgba(var(--am-gold-rgb), 0.05); }
+  &:hover { background: color-mix(in srgb, var(--am-gold) 5%, transparent); }
   &.lu-selected {
     border-color: var(--am-gold);
-    background: rgba(var(--am-gold-rgb), 0.08);
+    background: color-mix(in srgb, var(--am-gold) 8%, transparent);
   }
 
   /* Hide native radio, show custom gold dot */
@@ -1936,7 +1932,7 @@ button.lu-levels-title {
   small { opacity: 0.6; margin-left: auto; flex-shrink: 0; }
 
   &:hover { background: var(--am-bg-hover, rgba(0, 0, 0, 0.04)); }
-  &.am-active { border-color: var(--am-gold); background: rgba(var(--am-gold-rgb), 0.1); }
+  &.am-active { border-color: var(--am-gold); background: color-mix(in srgb, var(--am-gold) 10%, transparent); }
   &.am-unknown-tradition { opacity: 0.55; }
 }
 
@@ -2042,7 +2038,7 @@ button.lu-levels-title {
   }
   &.am-selected {
     border-color: var(--am-gold);
-    background: rgba(var(--am-gold-rgb), 0.12);
+    background: color-mix(in srgb, var(--am-gold) 12%, transparent);
   }
   &.am-already-known {
     opacity: 0.55;
@@ -2492,13 +2488,13 @@ button.lu-levels-title {
   white-space: nowrap;
 
   &:hover {
-    background: rgba(var(--am-gold-rgb), 0.1) !important;
+    background: color-mix(in srgb, var(--am-gold) 10%, transparent) !important;
     border-color: var(--am-gold) !important;
     color: var(--am-text-primary);
   }
 
   &.am-pill-active {
-    background: rgba(var(--am-gold-rgb), 0.18) !important;
+    background: color-mix(in srgb, var(--am-gold) 18%, transparent) !important;
     border-color: var(--am-gold) !important;
     color: var(--am-gold);
     font-weight: 600;
@@ -2589,7 +2585,7 @@ button.lu-levels-title {
   height: 1.3rem;
   border-radius: 50%;
   border: 1px solid var(--am-gold-border);
-  background: rgba(var(--am-gold-rgb), 0.1);
+  background: color-mix(in srgb, var(--am-gold) 10%, transparent);
   color: var(--am-gold);
   font-size: 0.68rem;
   font-weight: bold;
@@ -2621,7 +2617,7 @@ button.lu-levels-title {
 }
 
 .am-cantrip-pip {
-  background: rgba(var(--am-gold-rgb), 0.15);
+  background: color-mix(in srgb, var(--am-gold) 15%, transparent);
   border-color: var(--am-gold-border);
   color: var(--am-gold);
 }
@@ -2694,13 +2690,13 @@ button.lu-levels-title {
   font-size: 0.88rem;
 
   &:hover {
-    background: rgba(var(--am-gold-rgb), 0.1) !important;
+    background: color-mix(in srgb, var(--am-gold) 10%, transparent) !important;
     border-color: var(--am-gold) !important;
     color: var(--am-text-primary) !important;
   }
 
   &.am-hp-active {
-    background: rgba(var(--am-gold-rgb), 0.18) !important;
+    background: color-mix(in srgb, var(--am-gold) 18%, transparent) !important;
     border-color: var(--am-gold) !important;
     color: var(--am-gold) !important;
     font-weight: 600;
@@ -2721,12 +2717,12 @@ button.lu-levels-title {
   padding: 0.3rem 0.8rem;
   border-radius: var(--am-border-radius);
   border: 1px solid var(--am-gold) !important;
-  background: rgba(var(--am-gold-rgb), 0.12) !important;
+  background: color-mix(in srgb, var(--am-gold) 12%, transparent) !important;
   color: var(--am-gold) !important;
   cursor: pointer;
   transition: background 0.15s;
   font-size: 0.88rem;
-  &:hover { background: rgba(var(--am-gold-rgb), 0.25) !important; }
+  &:hover { background: color-mix(in srgb, var(--am-gold) 25%, transparent) !important; }
 }
 
 .am-hp-roll-result {
@@ -2793,14 +2789,14 @@ button.lu-levels-title {
   padding: 0.1rem 0.5rem;
   border: 1px solid var(--sheet-gold);
   border-radius: 2px;
-  background: rgba(var(--am-gold-rgb), 0.1);
+  background: color-mix(in srgb, var(--am-gold) 10%, transparent);
   color: #5a3a00;
   cursor: pointer;
   white-space: nowrap;
   font-weight: bold;
   transition: background 0.1s;
 
-  &:hover { background: rgba(var(--am-gold-rgb), 0.3); }
+  &:hover { background: color-mix(in srgb, var(--am-gold) 30%, transparent); }
 }
 
 .am-item-controls {
@@ -3165,153 +3161,6 @@ button.lu-levels-title {
 }
 .am-item-controls a:hover, .am-item-controls button:hover { color: var(--cs-text); background: rgba(255,255,255,0.07); }
 
-/* ==========================================================================
-   DARK FANTASY THEME — Character Builder Window
-   Applied only inside .application.am-app to avoid bleeding into other UI
-   ========================================================================== */
-
-/* Application frame */
-.application.am-app {
-  background: var(--am-bg-app) !important;
-  border: 1px solid var(--am-gold-border) !important;
-  box-shadow: 0 0 32px rgba(0, 0, 0, 0.8), var(--am-shadow-gold) !important;
-  color: var(--am-text-primary);
-}
-
-/* Foundry window title bar */
-.application.am-app .window-header {
-  background: linear-gradient(180deg, #1a1208 0%, var(--am-bg-sidebar) 100%) !important;
-  border-bottom: 1px solid var(--am-gold-border) !important;
-  color: var(--am-text-primary) !important;
-}
-
-.application.am-app .window-header h4.window-title {
-  color: var(--am-gold) !important;
-  text-shadow: 0 0 8px rgba(var(--am-gold-rgb), 0.35);
-}
-
-.application.am-app .window-header a.close,
-.application.am-app .window-header a.minimize,
-.application.am-app .window-header button.header-control {
-  color: var(--am-text-dim) !important;
-  &:hover { color: var(--am-gold) !important; }
-}
-
-/* Sidebar (tabs part) */
-.application.am-builder [data-application-part="tabs"] {
-  background: linear-gradient(180deg, #18100a 0%, var(--am-bg-sidebar) 100%) !important;
-}
-
-/* Sidebar brand area */
-.application.am-app .am-sidebar-brand {
-  background: linear-gradient(135deg, rgba(var(--am-gold-rgb), 0.08) 0%, transparent 100%);
-  border-bottom: 1px solid var(--am-gold-border) !important;
-}
-
-/* Sidebar nav items */
-.application.am-app .am-app-nav a.item {
-  color: var(--am-text-dim);
-  &:hover:not(.active) { background: rgba(var(--am-gold-rgb), 0.06); color: var(--am-text-primary); }
-  &.active { background: rgba(var(--am-gold-rgb), 0.1); color: var(--am-gold); border-left-color: var(--am-gold); }
-}
-
-/* Footer (sidebar bottom) */
-.application.am-builder [data-application-part="footer"] {
-  background: linear-gradient(0deg, #100c06 0%, var(--am-bg-sidebar) 100%) !important;
-}
-
-/* Footer buttons */
-.application.am-app .am-sidebar-util-row button,
-.application.am-app .am-nav-prev,
-.application.am-app .am-nav-next {
-  background: rgba(255,255,255,0.04) !important;
-  border: 1px solid rgba(var(--am-gold-rgb), 0.2) !important;
-  color: var(--am-text-dim) !important;
-  &:hover {
-    background: rgba(var(--am-gold-rgb), 0.12) !important;
-    border-color: var(--am-gold-border) !important;
-    color: var(--am-gold) !important;
-  }
-}
-
-/* Content area */
-.application.am-app .am-app-tab-content {
-  background: var(--am-bg-content) !important;
-  color: var(--am-text-primary);
-}
-
-/* Fieldsets */
-.application.am-app .am-app-tab-content fieldset {
-  border: 1px solid var(--am-gold-border) !important;
-  background: rgba(var(--am-gold-rgb), 0.03);
-}
-
-.application.am-app .am-app-tab-content legend {
-  color: var(--am-gold);
-  text-shadow: 0 0 6px rgba(var(--am-gold-rgb), 0.3);
-}
-
-/* Description panels */
-.application.am-app .am-description-panel {
-  background: rgba(255,255,255,0.03) !important;
-  border: 1px solid var(--am-gold-border) !important;
-  color: var(--am-text-primary);
-}
-
-/* Inputs and selects */
-.application.am-app .am-app-tab-content input:not([type="radio"]):not([type="checkbox"]):not([type="range"]),
-.application.am-app .am-app-tab-content select,
-.application.am-app .am-app-tab-content textarea {
-  background: rgba(255,255,255,0.06) !important;
-  border: 1px solid rgba(var(--am-gold-rgb), 0.22) !important;
-  color: var(--am-text-primary) !important;
-  &:focus {
-    border-color: var(--am-gold) !important;
-    box-shadow: 0 0 0 1px rgba(var(--am-gold-rgb), 0.2) !important;
-    outline: none !important;
-  }
-}
-
-/* Options in selects must have explicit colors so the native dropdown popup is readable */
-.application.am-app .am-app-tab-content select option,
-.application.am-app select option {
-  background: #1a1208 !important;
-  color: #e8dcc8 !important;
-}
-.application.am-app .am-app-tab-content select option:checked,
-.application.am-app select option:checked {
-  background: rgba(var(--am-gold-rgb), 0.25) !important;
-  color: var(--am-gold) !important;
-}
-
-/* Form groups with textareas: stack label above textarea */
-.application.am-app .am-app-tab-content .form-group:has(textarea) {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.25rem;
-}
-.application.am-app .am-app-tab-content .form-group:has(textarea) label {
-  flex-shrink: 0;
-  font-weight: bold;
-  font-size: 0.88rem;
-  color: var(--am-text-primary);
-}
-.application.am-app .am-app-tab-content textarea {
-  width: 100%;
-  resize: vertical;
-  background: rgba(255,255,255,0.06) !important;
-  border: 1px solid rgba(var(--am-gold-rgb), 0.22) !important;
-  color: var(--am-text-primary) !important;
-  border-radius: var(--am-border-radius);
-  padding: 0.4rem 0.5rem;
-  line-height: 1.5;
-  &:focus {
-    border-color: var(--am-gold) !important;
-    outline: none !important;
-  }
-}
-
 /* Roll-die buttons next to labels */
 .am-roll-btn {
   display: inline-flex;
@@ -3321,54 +3170,11 @@ button.lu-levels-title {
   font-size: 0.78rem;
   border: 1px solid var(--am-gold-border);
   border-radius: 0.9rem;
-  background: rgba(var(--am-gold-rgb), 0.08);
+  background: color-mix(in srgb, var(--am-gold) 8%, transparent);
   color: var(--am-gold);
   cursor: pointer;
   transition: background 0.15s;
-  &:hover { background: rgba(var(--am-gold-rgb), 0.2); }
-}
-
-/* Headings in content */
-.application.am-app .am-app-tab-content h2,
-.application.am-app .am-app-tab-content h3 {
-  color: var(--am-gold);
-  border-bottom-color: var(--am-gold-border);
-}
-
-/* Review sections */
-.application.am-app .review-section {
-  border-color: var(--am-gold-border) !important;
-  background: rgba(var(--am-gold-rgb), 0.025);
-}
-
-/* Maneuver/spell summary boxes */
-.application.am-app .am-maneuver-summary-box {
-  background: rgba(255,255,255,0.025) !important;
-  border-color: var(--am-gold-border) !important;
-}
-
-/* Heritage gift wrappers */
-.application.am-app .am-gift-description {
-  background: rgba(255,255,255,0.03) !important;
-}
-
-/* Resizable handle */
-.application.am-app .window-resizable-handle {
-  border-top-color: var(--am-gold-border) !important;
-}
-
-/* Scrollbars inside the builder */
-.application.am-app *::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
-}
-.application.am-app *::-webkit-scrollbar-track {
-  background: rgba(255,255,255,0.03);
-}
-.application.am-app *::-webkit-scrollbar-thumb {
-  background: rgba(var(--am-gold-rgb), 0.25);
-  border-radius: 3px;
-  &:hover { background: rgba(var(--am-gold-rgb), 0.45); }
+  &:hover { background: color-mix(in srgb, var(--am-gold) 20%, transparent); }
 }
 
 /* ── Lore tables discovered in the destiny/background description ───────── */
@@ -3634,12 +3440,12 @@ button.lu-levels-title {
         height: 1.45rem;
         border-radius: 50%;
         border: 1px solid var(--am-gold);
-        background: radial-gradient(circle at 35% 30%, rgba(var(--am-gold-rgb), 0.35), rgba(var(--am-gold-rgb), 0.08));
+        background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--am-gold) 35%, transparent), color-mix(in srgb, var(--am-gold) 8%, transparent));
         color: var(--am-gold);
         font-size: 0.78rem;
         font-weight: 800;
         line-height: 1;
-        box-shadow: 0 0 10px rgba(var(--am-gold-rgb), 0.18);
+        box-shadow: 0 0 10px color-mix(in srgb, var(--am-gold) 18%, transparent);
       }
     }
   }
@@ -3654,7 +3460,7 @@ button.lu-levels-title {
     border-radius: 10px;
     border: 1px solid var(--am-gold-border);
     background:
-      linear-gradient(100deg, rgba(var(--am-gold-rgb), 0.16), rgba(var(--am-gold-rgb), 0.02) 60%),
+      linear-gradient(100deg, color-mix(in srgb, var(--am-gold) 16%, transparent), color-mix(in srgb, var(--am-gold) 2%, transparent) 60%),
       var(--am-bg-panel);
     box-shadow: var(--am-shadow-gold);
   }
@@ -3663,7 +3469,7 @@ button.lu-levels-title {
     font-weight: 800;
     letter-spacing: 0.03em;
     color: var(--am-gold);
-    text-shadow: 0 0 14px rgba(var(--am-gold-rgb), 0.35);
+    text-shadow: 0 0 14px color-mix(in srgb, var(--am-gold) 35%, transparent);
   }
   .lu-hero-class {
     font-size: 1.02rem;
@@ -3675,7 +3481,7 @@ button.lu-levels-title {
   /* The step cards: a little depth, a gold rule under the heading */
   .lu-current > section.lu-section,
   .lu-current > .lu-section {
-    border: 1px solid rgba(var(--am-gold-rgb), 0.16);
+    border: 1px solid color-mix(in srgb, var(--am-gold) 16%, transparent);
     border-radius: 10px;
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.012));
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 6px 16px rgba(0, 0, 0, 0.28);
@@ -3698,10 +3504,10 @@ button.lu-levels-title {
   .lu-ahead {
     margin-block-start: 0.6rem;
     background: transparent !important;
-    border: 1px dashed rgba(var(--am-gold-rgb), 0.3) !important;
+    border: 1px dashed color-mix(in srgb, var(--am-gold) 30%, transparent) !important;
     border-radius: 10px;
   }
-  .lu-ahead-open { background: rgba(var(--am-gold-rgb), 0.03) !important; }
+  .lu-ahead-open { background: color-mix(in srgb, var(--am-gold) 3%, transparent) !important; }
   .lu-ahead-head {
     margin: 0 0 0.3rem;
     font-size: 0.78rem;
@@ -3716,7 +3522,7 @@ button.lu-levels-title {
     border: 1px solid var(--am-gold-border);
     border-radius: 999px;
     color: var(--am-gold);
-    &:hover { background: rgba(var(--am-gold-rgb), 0.12); }
+    &:hover { background: color-mix(in srgb, var(--am-gold) 12%, transparent); }
   }
   /* the plan's own "Levels ahead" divider would say it twice */
   .lu-ahead .lu-build-divider { display: none; }
@@ -3735,7 +3541,7 @@ button.lu-levels-title {
   .lu-submit {
     border-radius: 999px;
     padding: 0.45rem 1.4rem;
-    box-shadow: 0 0 14px rgba(var(--am-gold-rgb), 0.25);
+    box-shadow: 0 0 14px color-mix(in srgb, var(--am-gold) 25%, transparent);
   }
 }
 
@@ -3802,7 +3608,7 @@ button.lu-levels-title {
 .chat-message .am-spell-condition:hover {
     border-color: currentColor;
     background: color-mix(in srgb, currentColor 20%, transparent);
-    box-shadow: 0 0 4px rgba(var(--am-gold-rgb, 200, 160, 60), 0.6);
+    box-shadow: 0 0 4px color-mix(in srgb, var(--am-gold) 60%, transparent);
 }
 
 /* a5e's status icons are white: a dark disc keeps them visible on a light card */
@@ -3958,7 +3764,7 @@ body.crlngn-ui #combat-popout nav.combat-controls button.combat-control.icon[cla
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
   li { display: grid; grid-template-columns: 8.5rem 1fr; gap: 0.7rem; align-items: center; margin: 0; }
 }
-.application.am-builder .am-todo-step { justify-content: space-between; height: auto; padding: 0.2rem 0.6rem; border: 1px solid var(--am-gold-border); background: rgba(var(--am-gold-rgb), 0.08); color: var(--am-gold); }
+.application.am-builder .am-todo-step { justify-content: space-between; height: auto; padding: 0.2rem 0.6rem; border: 1px solid var(--am-gold-border); background: color-mix(in srgb, var(--am-gold) 8%, transparent); color: var(--am-gold); }
 .application.am-builder .am-review-done { color: var(--am-success); margin: 0; }
 
 /* While something longer runs: no click between its two halves */

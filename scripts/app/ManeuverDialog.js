@@ -81,7 +81,7 @@ export class ManeuverDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     id: 'a5e-maneuver-dialog',
     tag: 'div',
     classes: ['a5e-mancer-app', 'am-app', 'am-maneuver-dialog'],
-    position: { width: 780, height: 600 },
+    position: { width: 900, height: 660 },
     window: {
       icon: 'fa-solid fa-swords',
       resizable: true,

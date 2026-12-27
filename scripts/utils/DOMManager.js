@@ -660,6 +660,7 @@ export class DOMManager {
     const owed = new Map();
     for (const p of BuilderState.pending()) owed.set(p.tab, (owed.get(p.tab) ?? 0) + p.n);
     const seen = AM.app?.visited ?? new Set();
+    let done = 0, steps = 0;
     for (const link of form.querySelectorAll('.am-app-nav a.item[data-tab]')) {
       const id = link.dataset.tab;
       const applies = BuilderState.applies(id);
@@ -671,11 +672,19 @@ export class DOMManager {
         : n ? (seen.has(id) || seen.has('finalize') || chosen ? 'todo' : '')
         : 'done';
       for (const s of ['na', 'todo', 'done']) link.classList.toggle(`am-step-${s}`, s === state);
+      // The biography is free text and the review only shows: neither is ever "done"
+      if (applies && id !== 'finalize' && id !== 'biography') { steps++; if (state === 'done') done++; }
       const dot = link.querySelector('.am-step-dot');
       if (dot) dot.textContent = state === 'todo' ? String(n) : '';
       const tip = state === 'na' ? game.i18n.localize('am.app.nav.nothing-here')
         : state === 'todo' ? game.i18n.format('am.app.nav.left', { n }) : '';
       if (tip) link.dataset.tooltip = tip; else delete link.dataset.tooltip;
+    }
+    const progress = form.querySelector('.am-progress');
+    if (progress && steps) {
+      progress.style.setProperty('--am-steps-done', String(Math.round(done / steps * 100)));
+      const count = progress.querySelector('.am-progress-count');
+      if (count) count.textContent = `${done} / ${steps}`;
     }
     form.querySelector('#character-name')?.classList.toggle('am-input-missing',
       seen.has('finalize') && !String(BuilderState.fields['character-name'] ?? '').trim());

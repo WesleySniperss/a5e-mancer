@@ -44,7 +44,7 @@ export class FeatDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     id: 'a5e-mancer-feat-dialog',
     tag: 'div',
     classes: ['a5e-mancer-app', 'am-app', 'am-feat-dialog'],
-    position: { width: 660, height: 700 },
+    position: { width: 800, height: 720 },
     window: { icon: 'fa-solid fa-star', resizable: true, minimizable: false },
     actions: {
       fdToggle: FeatDialog.#onToggle,

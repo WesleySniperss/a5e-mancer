@@ -1,14 +1,6 @@
 {{!-- Spell Selection Dialog --}}
 <div class="am-spell-dialog-wrapper">
 
-{{!-- Action bar (top) --}}
-<div class="am-spell-footer flex justify-between items-center">
-  <button type="button" class="am-spell-cancel">{{localize 'am.app.cancel'}}</button>
-  <button type="button" class="am-footer-submit am-spell-confirm">
-    <i class="fa-solid fa-check"></i> {{localize 'am.spells.confirm'}}
-  </button>
-</div>
-
 <div class="am-spell-layout">
 
   {{!-- LEFT sidebar --}}
@@ -187,6 +179,14 @@
     {{/if}}
 
   </main>
+</div>
+
+{{!-- Action bar --}}
+<div class="am-spell-footer flex justify-between items-center">
+  <button type="button" class="am-spell-cancel">{{localize 'am.app.cancel'}}</button>
+  <button type="button" class="am-footer-submit am-spell-confirm">
+    <i class="fa-solid fa-check"></i> {{localize 'am.spells.confirm'}}
+  </button>
 </div>
 
 </div>

@@ -1,11 +1,9 @@
 {{!-- A5e Mancer Sidebar Navigation --}}
 <div class="am-app-nav-wrapper">
-  <div class="am-sidebar-brand">
-    <i class="fa-solid fa-hat-wizard am-sidebar-icon"></i>
-    <div>
-      <div class="am-sidebar-title">A5e Mancer</div>
-      <div class="am-sidebar-sub">{{localize 'am.app.nav.subtitle'}}</div>
-    </div>
+  {{!-- How far the character is. Filled by DOMManager.updateTabIndicators. --}}
+  <div class="am-progress">
+    <div class="am-progress-text"><span>{{localize 'am.app.nav.progress'}}</span><span class="am-progress-count"></span></div>
+    <div class="am-progress-bar"><i></i></div>
   </div>
 
   <nav class="a5e-mancer-tabs tabs" role="tablist" aria-label="{{localize 'am.app.tabs'}}">
