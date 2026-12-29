@@ -114,8 +114,12 @@
           </div>
         </div>
 
-        {{!-- Inspiration badge + level block --}}
+        {{!-- The skull (elite) + level block --}}
         <div class="level-container flex0 flexrow">
+          <button type="button" class="am-skull{{#if npc.elite}} am-skull-on{{/if}}" data-action="toggle-elite"
+            aria-label="Elite" aria-pressed="{{#if npc.elite}}true{{else}}false{{/if}}" data-tooltip="{{npc.skullHint}}">
+            <i class="fa-solid fa-skull"></i>
+          </button>
 
           {{!-- Challenge rating stands exactly where the character level
                stands, in the same plate, with the same proficiency row under
@@ -127,7 +131,7 @@
                  sheet wrote the switch and never read it. --}}
             {{#if showXP}}
               <span class="am-xp font-label-medium color-text-lightest"
-                data-tooltip="Experience">{{xp}} xp</span>
+                data-tooltip="Experience">{{npc.xp}} xp</span>
             {{/if}}
             <div class="proficiency-bonus flexrow" data-tooltip="Proficiency Bonus">
               <span class="label font-label-medium color-text-gold">PB</span>

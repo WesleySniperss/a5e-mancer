@@ -16,7 +16,7 @@
  * "live checks"), and Edge. Nothing here writes to a world you play in: every
  * value it sets it puts back, and it is pointed at a copy.
  *
- *   node tools/checks/livepatch.mjs [--url http://localhost:30011] [--user <id>] [--only <case text>]
+ *   node tools/checks/livepatch.mjs [--url http://localhost:30011] [--user <id>] [--only <case text>] [--type npc|character]
  */
 import { openBrowser } from './lib/cdp.mjs';
 
@@ -27,7 +27,9 @@ const arg = (name, fallback) => {
 const BASE = arg('url', 'http://localhost:30011');
 const USER = arg('user', null);
 /* --only <text>: just the cases whose name contains it. */
-const ONLY = arg('only', null);
+const ONLY = arg('only', null)?.split('|') ?? null;   // --only "nothing|stunned"
+/* --type npc: only the monster, a third of the time, for what concerns monsters alone. */
+const TYPE = arg('type', null);
 
 const results = [];
 const check = (name, ok, detail = '') => results.push([name, ok, detail]);
@@ -71,15 +73,13 @@ try {
   await b.sleep(4000);
 
   /* ── The sheet under test, and the plumbing the cases share ───────────── */
+  /* One set of this for each sheet: they are tested at the same time, each on
+     an actor of its own, since nearly all of a case is waiting. */
   const setup = `
-    window.__am = window.__am ?? (() => {
+    window.__am = {};
+    window.__amNew = () => {
       const st = { redraws: 0 };
       const open = async (actor) => {
-        /* A v1 window closes behind a slide animation, and a headless page
-           may not run one to the end: wait for it, but not for ever. */
-        for (const w of Object.values(ui.windows)) {
-          await Promise.race([w.close?.(), new Promise((r) => setTimeout(r, 1500))]);
-        }
         const key = Object.keys(CONFIG.Actor.sheetClasses[actor.type]).find((k) => k.startsWith('a5e.A5e'));
         const sheet = new (CONFIG.Actor.sheetClasses[actor.type][key].cls)(actor);
         const inner = sheet.getData.bind(sheet);
@@ -123,6 +123,7 @@ try {
          the armour class correction at an amount, 0 for none: { __acFix: n };
          a change of turn, which writes nothing and has core ask every
          combatant's sheet to redraw: { __turn: 1 };
+         a condition put on or taken off: { __status: id, on };
          or several of those in turn: [ ... ]. */
       const acFix = (n, options) => {
         const fx = st.actor.effects.find((e) => e.flags?.['a5e-mancer']?.acCorrection);
@@ -136,6 +137,7 @@ try {
         if (Array.isArray(data)) { for (const d of data) await write(d, options); return; }
         if (data && data.__item) return st.actor.items.get(data.__item).update(data.data, options);
         if (data && '__acFix' in data) return acFix(data.__acFix, options);
+        if (data && '__status' in data) return st.actor.toggleStatusEffect(data.__status, { active: data.on });
         if (data && '__turn' in data) return options?.render === false ? null : st.actor.render(false, { renderContext: 'updateCombat' });
         return st.actor.update(data, options);
       };
@@ -157,8 +159,11 @@ try {
         return { html: markup(), redraws: st.redraws - before };
       };
       return { st, open, markup, quiet, full, live };
-    })(); 'ok'`;
+    }; 'ok'`;
   await b.evaluate(setup);
+  /* A v1 window closes behind a slide animation, and a headless page may not
+     run one to the end: wait for it, but not for ever. */
+  await ev(`Promise.all(Object.values(ui.windows).map((w) => Promise.race([w.close?.(), new Promise((r) => setTimeout(r, 1500))]))).then(() => null)`);
 
   /* ── Cases ────────────────────────────────────────────────────────────── */
   /* redraws: how many full redraws the change may cost. 0 is a patch. */
@@ -212,6 +217,15 @@ try {
     { name: 'a point of exertion', redraws: 0, skipUnless: 'npcExertion',
       from: () => ({ 'flags.a5e-mancer.exertion': { current: 3, max: 5 } }),
       to:   () => ({ 'flags.a5e-mancer.exertion.current': 2 }) },
+    /* The skull (utils/elite.js): the line under the name and the XP go with it.
+       As an elite of the book, so nothing is doubled and no item is given - an
+       item is a redraw of its own. Whom it goes for is not on the sheet. */
+    { name: 'the skull pressed', redraws: 0, skipUnless: 'npc',
+      from: () => [{ 'flags.a5e-mancer.elite': { book: true } }, { 'system.details.elite': true }],
+      to:   () => ({ 'system.details.elite': false }) },
+    { name: 'an elite of another temper', redraws: 0, skipUnless: 'npc',
+      from: () => [{ 'flags.a5e-mancer.elite': { book: true, who: 'last' } }, { 'system.details.elite': true }],
+      to:   () => ({ 'flags.a5e-mancer.elite.who': 'most' }) },
     /* A book with showSpellSlots off (a5e's "Innate Spellcasting") draws no
        stars. Open on one, with nothing on screen to set, the rule leaves it
        to a redraw — the safe answer, and the one expected. The Archfey
@@ -241,6 +255,16 @@ try {
     { name: 'a condition’s rounds counted down', redraws: 0,
       from: () => ({ 'flags.a5e-mancer.durations.blinded': 3 }),
       to:   () => ({ 'flags.a5e-mancer.durations.blinded': 2 }) },
+    /* A condition that changes how the creature rolls and is rolled against
+       (EffectKeys): the tile lights, and nothing else on the sheet is drawn
+       from it. Dropping to 0 is two of those - it went unseen from 2.99.11 to
+       2.99.15, a redraw each time somebody fell. */
+    { name: 'stunned', redraws: 0,
+      from: () => ({ __status: 'stunned', on: false }),
+      to:   () => ({ __status: 'stunned', on: true }) },
+    { name: 'stunned no more', redraws: 0,
+      from: () => ({ __status: 'stunned', on: true }),
+      to:   () => ({ __status: 'stunned', on: false }) },
     /* A change of turn: core has every combatant's sheet redraw (renderContext
        "updateCombat"). Nothing on the sheet is drawn from the encounter, so it
        stays as it is - two whole redraws a turn with two sheets open were the
@@ -284,33 +308,35 @@ try {
   })()`);
 
   step(`testing on ${chosen.map((c) => `${c.name} (${c.type}, ${c.items} items)`).join(', ')}`);
-  for (const who of chosen) {
+  await Promise.all(chosen.filter(c => !TYPE || c.type === TYPE).map(async (who) => {
+    const AM = `window.__am['${who.id}']`;
+    await ev(`(() => { ${AM} = window.__amNew(); return null; })()`);
     step(`opening ${who.name}`);
     const facts = await ev(`(async () => {
       const a = game.actors.get('${who.id}');
-      await window.__am.open(a);
+      await ${AM}.open(a);
       const slots = Object.entries(a.system?.spellResources?.slots ?? {}).find(([, s]) => (s.max ?? 0) > 0);
       return { name: a.name, type: a.type, hp: a.system.attributes.hp.value, hpMax: a.system.attributes.hp.max,
                temp: a.system.attributes.hp.temp ?? 0,
                exertion: a.system.attributes?.exertion?.current ?? null,
                slotLevel: slots?.[0] ?? null, slotMax: slots?.[1]?.max ?? null,
-               slotDrawn: !!slots && window.__am.st.sheet.element[0].querySelectorAll(
+               slotDrawn: !!slots && ${AM}.st.sheet.element[0].querySelectorAll(
                  '[data-action="slot-pip"][data-level="' + slots[0] + '"], [data-action="slot-field"][data-level="' + slots[0] + '"]').length > 0,
                /* Items to toggle: drawn on the sheet, outside any container. */
                ...(() => {
-                 const drawn = (i) => !!window.__am.st.sheet.element[0].querySelector('[data-item-id="' + i.id + '"]');
+                 const drawn = (i) => !!${AM}.st.sheet.element[0].querySelector('[data-item-id="' + i.id + '"]');
                  const obj = (kind) => a.items.find(i => i.type === 'object' && i.system?.objectType === kind && !i.system?.containerId && drawn(i));
                  const spell = a.items.find(i => i.type === 'spell' && Number(i.system?.level ?? 0) > 0 && Number(i.system?.prepared ?? 0) < 2 && drawn(i));
                  return { armorId: obj('armor')?.id ?? null, weaponId: obj('weapon')?.id ?? null, spellId: spell?.id ?? null };
                })(),
                ...(() => {
-                 const input = [...window.__am.st.sheet.element[0].querySelectorAll('.am-tracker [data-action="resource-value"]')]
+                 const input = [...${AM}.st.sheet.element[0].querySelectorAll('.am-tracker [data-action="resource-value"]')]
                    .find(i => i.closest('.am-tracker')?.querySelector('.max') && Number(i.closest('.am-tracker').querySelector('.max').textContent) >= 1);
                  return { resourcePath: input?.dataset.path ?? null,
                           resourceMax: input ? Number(input.closest('.am-tracker').querySelector('.max').textContent) : null,
                           resourceWas: input ? (foundry.utils.getProperty(a._source, input.dataset.path) ?? null) : null };
                })(),
-               nodes: window.__am.st.sheet.element[0].querySelectorAll('*').length };
+               nodes: ${AM}.st.sheet.element[0].querySelectorAll('*').length };
     })()`);
 
     /* Every field a case writes, as it was, put back at the end. */
@@ -323,7 +349,7 @@ try {
       const lv = ${JSON.stringify(facts.slotLevel)};
       if (lv) r['system.spellResources.slots.' + lv + '.current'] = a.system.spellResources.slots[lv].current;
       const ex = a.flags?.['a5e-mancer']?.exertion;
-      if (a.type === 'npc') r['flags.a5e-mancer.exertion'] = ex ?? { current: 0, max: 0 };
+      if (a.type === 'npc') Object.assign(r, { 'flags.a5e-mancer.exertion': ex ?? { current: 0, max: 0 }, 'system.details.elite': a._source.system.details.elite, 'flags.a5e-mancer.elite': a.flags?.['a5e-mancer']?.elite ?? null });
       if (a.type === 'character') r['system.attributes.death'] = { success: a.system.attributes.death?.success ?? 0, failure: a.system.attributes.death?.failure ?? 0 };
       const rounds = a.flags?.['a5e-mancer']?.durations?.blinded;
       if (rounds === undefined) r['flags.a5e-mancer.durations.-=blinded'] = null;
@@ -341,10 +367,10 @@ try {
         .map(id => { const s = a.items.get(id).system; return { __item: id, data: { 'system.equippedState': s.equippedState, 'system.damagedState': s.damagedState, 'system.prepared': s.prepared } }; }); })()`);
 
     for (const c of CASES) {
-      if (ONLY && !c.name.includes(ONLY)) continue;
+      if (ONLY && !ONLY.some((o) => c.name.includes(o))) continue;
       if (c.skipUnless === 'exertion' && facts.exertion === null) continue;
       if (c.skipUnless === 'slot' && !facts.slotLevel) continue;
-      if (c.skipUnless === 'npcExertion' && facts.type !== 'npc') continue;
+      if (['npc', 'npcExertion'].includes(c.skipUnless) && facts.type !== 'npc') continue;
       if (c.skipUnless === 'character' && facts.type !== 'character') continue;
       if (c.skipUnless === 'armor' && !facts.armorId) continue;
       if (c.skipUnless === 'weapon' && !facts.weaponId) continue;
@@ -354,12 +380,12 @@ try {
       const to   = JSON.stringify(c.to(facts));
       step(`${facts.name}: ${c.name}`);
       const out = await ev(`(async () => {
-        await window.__am.full(${from});
-        const statuses = () => [...window.__am.st.actor.statuses].sort().join(',');
+        await ${AM}.full(${from});
+        const statuses = () => [...${AM}.st.actor.statuses].sort().join(',');
         const s0 = statuses();
-        const live = await window.__am.live(${to});
+        const live = await ${AM}.live(${to});
         const moved = s0 !== statuses();
-        const truth = await window.__am.full(${to});
+        const truth = await ${AM}.full(${to});
         return { redraws: live.redraws, moved, same: live.html === truth,
                  lenLive: live.html.length, lenTruth: truth.length,
                  at: (() => { for (let i = 0; i < Math.min(live.html.length, truth.length); i++)
@@ -379,10 +405,11 @@ try {
       check(`${who_} — ${said}${out.moved ? ' (a condition moved)' : ''}`, ok, `redrew ${out.redraws} time(s)`);
     }
 
-    await ev(`window.__am.full(${JSON.stringify(restore)}).then(() => null)`);
-    await ev(`window.__am.full({ __acFix: 0 }).then(() => null)`);
-    for (const r of itemRestore ?? []) await ev(`window.__am.full(${JSON.stringify(r)}).then(() => null)`);
-  }
+    await ev(`${AM}.full(${JSON.stringify(restore)}).then(() => null)`);
+    await ev(`${AM}.full({ __acFix: 0 }).then(() => null)`);
+    if (!ONLY || ONLY.some((o) => 'stunned no more'.includes(o))) await ev(`${AM}.full({ __status: 'stunned', on: false }).then(() => null)`);
+    for (const r of itemRestore ?? []) await ev(`${AM}.full(${JSON.stringify(r)}).then(() => null)`);
+  }));
 } finally {
   b.close();
 }

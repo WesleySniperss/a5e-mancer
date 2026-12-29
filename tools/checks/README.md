@@ -609,6 +609,13 @@ the locked packs with EBUSY, and left `systems/a5e` holding only `packs` - the
 system had to be reinstalled. Then:
 
     node tools/checks/livepatch.mjs --user <a GM's user id>
+    node tools/checks/livepatch.mjs --user <id> --only "nothing|stunned" --type character
+
+The two heaviest characters and a monster are tested at the same time, each on a
+sheet of its own: nearly all of a case is waiting for the sheet to go quiet.
+Run it as well when a change moves *prepared* data and never touches the sheet.
+From 2.99.11 the conditions act on the rolls, nobody owned the roll modes they
+move, and until 2.99.16 every drop to 0 redrew the sheet once.
 
 `lib/cdp.mjs` starts Edge with extensions off. Edge signed in to Windows brings
 its extensions into even a fresh profile, and their welcome pages opened in
@@ -1022,11 +1029,11 @@ the screen pixel by pixel: a difference is a change that was missed.
 ## `design.mjs` — live, no canvas
 
     node tools/checks/design.mjs --url <a copy's url> --user <a GM's user id>[,<another>]
-         [--looks theme+yf,theme,plain,plain-light,theme-light] [--parts builder,levelup,pickers,cards] [--shots <folder>]
+         [--looks theme+yf,theme,plain,plain-light,theme-light] [--parts builder,levelup,pickers,elite,cards] [--shots <folder>]
 
 Written with the Material look (2026-12-27). Walks every step and mode of the
 builder, the level-up window and the pickers, also as small as a laptop makes them,
-and one chat card of each kind the world has, and asks of every text whether it can
+the window of an elite's choices, and one chat card of each kind the world has, and asks of every text whether it can
 be read against what is behind it (4.5:1, large ones and icons 3:1), whether its box
 cuts it, and of every control whether a press in its middle lands on it. A look is a
 set of modules and an interface scheme: the user's own is `theme+yf`. The world's
@@ -1074,3 +1081,26 @@ what was thrown away is emptied, and what somebody still has - the log, a messag
 window of its own, one held outside the page - keeps its text and answers a click.
 It has the cards a5e drew blank as well: an effect since deleted, one kept as a bare id,
 and a card whose item is gone drawn twice at once.
+
+## `elite.mjs` — live, a GM's client and a player's, with the canvas
+
+    node tools/checks/elite.mjs --url <a copy's url> --user <a GM's user id>
+
+The skull that makes any monster an elite (`Elite`), the blow it gets (`EliteBlow`),
+whom it goes for (`EliteTemper`, `EliteZone`), what of it is on the map (`EliteMap`) and
+the flame round its token (`EliteLook`). It presses the skull on a5e's sheet and on ours
+and has the monster back to the letter, one given half of its hit points back as well; turns
+a token alone and a sidebar actor with its tokens, also twice and three times in a hurry;
+rolls its damage three ways; then fights a round with four heroes: who the temper names, who is under the
+cone and who is safe behind a wall, the GM's button, a shared blow, the legendary answer,
+and what the player sees. An elite of the book must never be doubled.
+
+A token's document holds the place it is *drawn* at while it walks, `_source` where it
+is going: zones and distances are reckoned from the second, only the drawing from the
+first. a5e's sheet is a `<form>`, so `sheet.element[0]` is a field of it, not the sheet.
+Whatever is changed on a sidebar's monster, Foundry builds every token of it anew, on all
+scenes and on every client: a quarter of a second apiece with a5e's 56 items. So the press
+gives both items in one operation, and a wait in the check is for the tokens' own figures,
+never for the monster's.
+Two minutes, half of it two clients loading. The checks for the sheet itself are in
+`livepatch.mjs` ("the skull pressed", "an elite of another temper").

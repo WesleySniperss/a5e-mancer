@@ -59,15 +59,20 @@ swap('level-up button', L(
   '              </button>',
   ''), '');
 
-/* ── …nor is it inspired ──────────────────────────────────────────────────── */
+/* ── Where a character is inspired, a monster is elite: a5e's skull ───────── */
 swap('inspiration badge', L(
   '          <div class="inspiration-badge theme-dark single">',
   '            <button type="button"',
   '              class="inspiration button button-borderless button-icon-only single{{#if resources.inspiration}} inspired{{/if}}"',
   '              aria-label="Inspiration" data-tooltip="Inspiration"',
   '              data-action="toggle-inspiration"></button>',
-  '          </div>',
-  ''), '');
+  '          </div>'
+), L(
+  '          <button type="button" class="am-skull{{#if npc.elite}} am-skull-on{{/if}}" data-action="toggle-elite"',
+  '            aria-label="Elite" aria-pressed="{{#if npc.elite}}true{{else}}false{{/if}}" data-tooltip="{{npc.skullHint}}">',
+  '            <i class="fa-solid fa-skull"></i>',
+  '          </button>'
+));
 
 /* ── Origin and classes become creature type, tags and terrain ────────────── */
 swap('subtitle origin block', L(
@@ -142,6 +147,9 @@ swap('level block', L(
   '            <span class="level bonus font-data-xlarge color-text-default"',
   '              data-tooltip="Challenge {{npc.cr}} — {{npc.xp}} XP">{{npc.cr}}</span>'
 ));
+
+/* A monster has no experience of its own: what it is worth */
+swap('experience', '                data-tooltip="Experience">{{xp}} xp</span>', '                data-tooltip="Experience">{{npc.xp}} xp</span>');
 
 /* ── The tab strip is the character sheet’s, unchanged ───────────────────
    It was not, for two releases: Favorites and Actions were dropped and a

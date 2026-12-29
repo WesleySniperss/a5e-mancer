@@ -437,7 +437,38 @@ const resourceValues = {
   }
 };
 
-const RULES = [hitPoints, deathSaves, conditions, conditionRounds, armorClass, itemStates, exertion, spellSlots, currency, resourceValues];
+/**
+ * A monster made elite or ordinary again: the skull, the line under its name
+ * and what it is worth. Whom an elite goes for and what it strikes with are not
+ * on the sheet at all, so a change of those draws nothing.
+ */
+const elite = {
+  owns: (path, sheet) => sheet.actor?.type === 'npc'
+    && (path === 'system.details.elite' || path === `flags.${MODULE_ID}.elite` || path.startsWith(`flags.${MODULE_ID}.elite.`)),
+  apply(sheet, el, paths) {
+    if (!paths.includes('system.details.elite')) return true;
+    const now = sheet.npcHeader, skull = el.querySelector('.am-skull'), line = el.querySelector('.actor-subtitle .creature-type > span'), worth = el.querySelector('.level-block .level');
+    if (!now || !skull || !worth || (now.subtitle && !line)) return false;
+    skull.classList.toggle('am-skull-on', now.elite);
+    skull.setAttribute('aria-pressed', String(now.elite));
+    skull.dataset.tooltip = now.skullHint;
+    if (line) line.textContent = now.subtitle;
+    worth.dataset.tooltip = `Challenge ${now.cr} — ${now.xp} XP`;
+    const xp = el.querySelector('.level-block .am-xp');
+    if (xp) xp.textContent = `${now.xp} xp`;
+    return true;
+  }
+};
+
+/**
+ * With advantage or against it is asked at the roll and drawn nowhere on the
+ * sheet. Since the conditions act on the rolls (EffectKeys), a creature felled,
+ * stunned or blinded moves these paths, and each cost a redraw with no owner.
+ */
+const ROLL_MODE = /^system\..+\.rollMode(?:Counts\..+)?$/;
+const rollModes = { owns: (path) => ROLL_MODE.test(path), apply: () => true };
+
+const RULES = [elite, hitPoints, deathSaves, conditions, conditionRounds, rollModes, armorClass, itemStates, exertion, spellSlots, currency, resourceValues];
 
 /* Foundry's own bookkeeping rides along in every diff and means nothing here. */
 const IGNORED = new Set(['_id', '_stats']);

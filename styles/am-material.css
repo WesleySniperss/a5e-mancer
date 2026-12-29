@@ -979,3 +979,17 @@ body.crlngn-ui.cui-font-ui { --am-plain-font: var(--crlngn-font-family, "Work Sa
 @media (prefers-reduced-motion: reduce) {
   .application.a5e-mancer-app .window-content * { transition: none !important; }
 }
+
+/* ── An elite's two choices (EliteDialog) ─────────────────────────────────── */
+.application.am-elite-dialog .am-elite { display: flex; flex-direction: column; font-size: 0.875rem; line-height: 1.25rem; }
+.application.am-elite-dialog .am-elite p { margin: 0; }
+.application.am-elite-dialog .am-elite-got { padding-bottom: 0.75rem; color: var(--md-on-surface-variant); }
+.application.am-elite-dialog .am-elite-field { display: grid; gap: 0.25rem; }
+.application.am-elite-dialog .am-elite-label { color: var(--md-primary); font-size: 0.75rem; font-weight: 600; line-height: 1rem; }
+.application.am-elite-dialog .am-elite select { width: 100%; }
+.application.am-elite-dialog .am-elite .am-hint { padding: 0.25rem 0 0.875rem; }
+.application.am-elite-dialog .am-elite-tick { display: flex; align-items: center; gap: 0.625rem; min-height: 2rem; cursor: pointer; }
+.application.am-elite-dialog .am-elite-tick input { flex: 0 0 auto; margin: 0; }
+.application.am-elite-dialog .am-elite-says { margin-top: 0.75rem; padding: 0.75rem 1rem; border-radius: var(--md-corner-m); background: var(--md-surface-high); }
+.application.am-elite-dialog .am-elite-says p { margin-top: 0.25rem; }
+.application.am-elite-dialog .am-elite-foot { display: flex; justify-content: flex-end; align-items: center; gap: 0.5rem; padding-top: 1rem; }

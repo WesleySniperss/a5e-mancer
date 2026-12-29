@@ -5864,7 +5864,7 @@ export class A5eNPCSheet extends A5eCharacterSheet {
     const actor = this.actor;
     const sys   = actor.system ?? {};
 
-    data.npc       = this.#npcHeader(sys);
+    data.npc       = this.npcHeader;
     /* The statblock tab is gone — the NPC strip is the character sheet’s now,
        and building a context nothing renders is work done on every redraw for
        nobody. #statblock stays: it groups a monster’s actions the way the book
@@ -5881,7 +5881,8 @@ export class A5eNPCSheet extends A5eCharacterSheet {
    * lowercase key, and the languages a monster speaks live under
    * proficiencies.languages, not under traits.
    */
-  #npcHeader(sys) {
+  get npcHeader() {
+    const sys = this.actor?.system ?? {};
     const det = sys.details ?? {};
     const cr  = Number(det.cr ?? 0);
 
@@ -5899,7 +5900,10 @@ export class A5eNPCSheet extends A5eCharacterSheet {
     return {
       cr:       A5eNPCSheet.crLabel(cr),
       crRaw:    cr,
-      xp:       det.xp?.value ?? det.xp ?? A5eNPCSheet.crToXP(cr),
+      // a5e doubles it for an elite, in its own sheet and in its encounters
+      xp:       det.xp?.value ?? det.xp ?? A5eNPCSheet.crToXP(cr) * (det.elite ? 2 : 1),
+      elite:    !!det.elite,
+      skullHint: game.i18n.localize(det.elite ? 'am.elite.skull-off' : 'am.elite.skull-on'),
       size:     this.#label('actorSizes', sys.traits?.size ?? ''),
       types,
       typeLine: types.join(', '),
@@ -6041,14 +6045,10 @@ export class A5eNPCSheet extends A5eCharacterSheet {
        NPC sheet — after super had bound its listeners, and before Foundry had
        finished rendering. Everything _render does after that point, the
        window's own size and position included, never happened. */
-    /* Nothing of its own left to bind. The statblock tab's use button went
-       when that tab was replaced by Favorites, and everything else this sheet
-       does is the character sheet's, bound by the call above.
-
-       The conversion stays, and so does the guard, because the next thing
-       added here will need both — and the last one that forgot the first threw
-       a TypeError on every render for as long as this class existed. */
     const el = html?.jquery ? html[0] : html;
-    void el;
+    // The skull: all that comes with it hangs on the mark itself, whoever sets it (Elite)
+    el.querySelector('[data-action="toggle-elite"]')?.addEventListener('click', () => {
+      if (this.isEditable) this.actor.update({ 'system.details.elite': !this.actor.system.details?.elite });
+    });
   }
 }

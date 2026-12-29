@@ -64,13 +64,15 @@ export class MagicField {
 
   /**
    * Feet between two creatures as squares are counted: side by side is 5, and a
-   * large creature is as near as its nearest square.
+   * large creature is as near as its nearest square. While a token walks, Foundry
+   * keeps the place it is drawn at in the document itself; where it is going is
+   * in the document's source.
    */
   static feet(a, b) {
     const grid = a?.parent?.grid ?? b?.parent?.grid;
     if (!grid || a.parent !== b.parent) return Infinity;
     const size = grid.size || 100, unit = grid.distance || 5;
-    const box = (t) => ({ x: t.x, y: t.y, w: (t.width || 1) * size, h: (t.height || 1) * size });
+    const box = (t) => { const { x, y, width, height } = t._source ?? t; return { x, y, w: (width || 1) * size, h: (height || 1) * size }; };
     const p = box(a), q = box(b);
     const apart = (from, wide, to, wideTo) => Math.max(0, to - (from + wide), from - (to + wideTo)) / size;
     const side = Math.max(apart(p.x, p.w, q.x, q.w), apart(p.y, p.h, q.y, q.h));

@@ -1,5 +1,6 @@
 /* Can everything be read and pressed? The builder, the level-up window, the
- * three pickers and the chat cards, in real Foundry, look after look.
+ * three pickers, the elite's window and the chat cards, in real Foundry, look
+ * after look.
  *
  * Asked for with the Material look (2026-12-27: "check once more for bugs ...
  * and readability"). Walks every step and mode and asks of each:
@@ -20,7 +21,7 @@
  *
  *   node tools/checks/design.mjs --url <a copy's url> --user <a GM's user id>[,<another>]
  *        [--looks theme+yf,theme,plain,plain-light,theme-light]
- *        [--parts builder,levelup,pickers,cards] [--shots <folder>]
+ *        [--parts builder,levelup,pickers,elite,cards] [--shots <folder>]
  */
 import { writeFileSync, mkdirSync } from 'fs';
 import { openBrowser } from './lib/cdp.mjs';
@@ -40,7 +41,7 @@ const LOOKS = {
   'theme-light': { 'crlngn-ui': true,  'your-flavor': false, scheme: 'light' }
 };
 const looks = arg('looks', 'theme+yf,plain').split(',').filter(l => LOOKS[l]);
-const wanted = arg('parts', 'builder,levelup,pickers,cards').split(',');
+const wanted = arg('parts', 'builder,levelup,pickers,elite,cards').split(',');
 const Q = JSON.stringify;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
@@ -232,6 +233,25 @@ const PARTS = {
   }
   await run(`await D.quiet(); return 1;`);
   await report(look, 'the pickers');
+  },
+  async elite(look, { run, shot, report }) {
+  /* ── a monster made elite: the window of its choices, the skull on our sheet, what the players are told ── */
+  await run(`await D.quiet(); const M = 'a5e-mancer', clear = async () => { for (const a of game.actors.filter(a => /^AM look /.test(a.name))) await a.delete(); }; await clear();
+    const pack = game.packs.get('a5e.a5e-monsters'), make = async (n) => { const d = game.actors.fromCompendium((await pack.getDocuments({ name: n }))[0]); d.name = 'AM look ' + n; foundry.utils.setProperty(d, 'flags.core.sheetClass', 'a5e.A5eNPCSheet'); return Actor.create(d); };
+    const { EliteTemper } = await import('/modules/a5e-mancer/scripts/utils/eliteTemper.js');
+    const win = () => foundry.applications.instances.get('a5e-mancer-elite'), root = (s) => s.element instanceof HTMLElement ? s.element : s.element?.[0];
+    D.e = { clear, EliteTemper, win, root, M, ogre: await make('Ogre'), snow: await make('Abominable Snowman'), said: [], choose: async (a, c) => { await a.update({ ['flags.' + M + '.elite']: c }); await wait(500); } };
+    const o = D.e.ogre; await o.sheet.render(true); await D.until(() => root(o.sheet)?.querySelector('.am-skull')); await wait(500); await D.look(root(o.sheet).querySelector('.level-container'), 'an ordinary monster, our sheet');
+    root(o.sheet).querySelector('.am-skull').click(); await D.until(() => win()?.rendered && win().element.querySelector('.am-elite-says')); await wait(700); return 1;`);
+  await run(`await D.look(D.e.win().element, 'the ogre just made elite'); const s = D.e.root(D.e.ogre.sheet); await D.look(s.querySelector('.level-container'), 'an elite, our sheet'); return 1;`);
+  await shot(`${look}-elite`);
+  await run(`const e = D.e; await e.choose(e.ogre, { who: 'alone', strike: 'half', answer: true }); await D.look(e.win().element, 'more damage, legendary');
+    ui.sidebar?.expand?.(); ui.sidebar?.changeTab?.('chat', 'primary'); e.said.push(await e.EliteTemper.tell(e.ogre)); await wait(700); const card = await e.said[0].renderHTML(); (document.querySelector('.chat-scroll > .chat-log') ?? document.querySelector('.chat-log')).append(card); await D.look(card, 'the rule in chat'); card.remove();
+    await e.win().close(); await e.ogre.sheet.close(); return 1;`);
+  await run(`const e = D.e; document.dispatchEvent(new Event('x')); const { EliteDialog } = await import('/modules/a5e-mancer/scripts/app/EliteDialog.js'); await EliteDialog.show(e.snow); await wait(700); await D.look(e.win().element, 'an elite of the book'); return 1;`);
+  await shot(`${look}-elite-book`);
+  await run(`const e = D.e; await e.win().close(); for (const m of e.said) await m?.delete(); await e.clear(); return 1;`);
+  await report(look, 'the elite');
   },
   async cards(look, { run, shot, report }) {
   /* ── the chat cards: one of each kind the world has ── */

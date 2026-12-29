@@ -1,0 +1,43 @@
+{{!-- An elite's two choices: whom it goes for and what it strikes with (EliteDialog) --}}
+<div class="am-elite">
+  <p class="am-elite-got">{{got}}</p>
+
+  <label class="am-elite-field">
+    <span class="am-elite-label">{{localize 'am.elite.who'}}</span>
+    <select data-elite="who">
+      {{#each who}}<option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>{{/each}}
+    </select>
+  </label>
+  <p class="am-hint">{{whoHint}}</p>
+
+  <label class="am-elite-field">
+    <span class="am-elite-label">{{localize 'am.elite.strike'}}</span>
+    <select data-elite="strike">
+      {{#each groups}}
+        <optgroup label="{{this.label}}">
+          {{#each this.options}}<option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>{{/each}}
+        </optgroup>
+      {{/each}}
+    </select>
+  </label>
+  {{#if figures}}<p class="am-hint">{{figures}}</p>{{/if}}
+
+  {{#if timed}}
+    <label class="am-elite-tick"><input type="checkbox" data-elite="start" {{#if start}}checked{{/if}}> <span>{{localize 'am.elite.from'}}</span></label>
+  {{/if}}
+  <label class="am-elite-tick" data-tooltip="{{localize 'am.elite.answer-hint'}}"><input type="checkbox" data-elite="answer" {{#if answer}}checked{{/if}}> <span>{{localize 'am.elite.answer'}}</span></label>
+
+  <label class="am-elite-tick" data-tooltip="{{localize 'am.elite.look-hint'}}"><input type="checkbox" data-elite="look" {{#if look}}checked{{/if}}> <span>{{localize 'am.elite.look'}}</span></label>
+
+  {{#if rule}}
+    <div class="am-elite-says">
+      <span class="am-elite-label">{{localize 'am.elite.says'}}</span>
+      <p>{{rule}}</p>
+    </div>
+  {{/if}}
+
+  <footer class="am-elite-foot">
+    <button type="button" class="am-util" data-action="eliteOrdinary">{{localize 'am.elite.ordinary'}}</button>
+    {{#if rule}}<button type="button" class="am-footer-submit" data-action="eliteTell"><i class="fa-solid fa-comment"></i> {{localize 'am.elite.tell'}}</button>{{/if}}
+  </footer>
+</div>

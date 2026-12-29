@@ -2813,3 +2813,27 @@
   min-width: 2rem;
   max-width: none;
 }
+
+/* ── The skull of an elite, where a character is inspired (NPC sheet) ─────── */
+.tidy5e-sheet.application.a5e-mancer-npc-sheet .level-container { flex: 0 0 auto !important; flex-wrap: nowrap; align-items: center; width: max-content; }
+.tidy5e-sheet.application.a5e-mancer-npc-sheet .am-skull {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: 0 0.5rem 0 0;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.35);
+  color: #b9b2a3;
+  font-size: 1.125rem;
+  line-height: 1;
+  box-shadow: none;
+  cursor: pointer;
+}
+.tidy5e-sheet.application.a5e-mancer-npc-sheet .am-skull i { margin: 0; }
+.tidy5e-sheet.application.a5e-mancer-npc-sheet .am-skull:hover { color: #fff; background: rgba(0, 0, 0, 0.6); }
+.tidy5e-sheet.application.a5e-mancer-npc-sheet .am-skull:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.tidy5e-sheet.application.a5e-mancer-npc-sheet .am-skull.am-skull-on { border-color: #ff6b5e; background: #8c1d18; color: #fff; }

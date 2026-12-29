@@ -33,6 +33,9 @@ export class MagicDamage {
   static #wards = new Map();
   static #wanted = null;
 
+  /** The card whose button is being pressed at this moment, if any: whose blow the damage is (EliteTemper) */
+  static get clicked() { return this.#ours?.card ?? this.#click?.card ?? null; }
+
   /** Does anyone in this world know a magic maneuver? Asked at every wound, counted once */
   static get wanted() {
     this.#wanted ??= (game.actors?.contents ?? []).some(a => a.items.some(i => i.flags?.[AM.ID]?.maneuverId))

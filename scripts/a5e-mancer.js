@@ -25,6 +25,12 @@ import { MagicCast } from './utils/magicCast.js';
 import { FallBack } from './utils/fallBack.js';
 import { EffectKeys } from './utils/effectKeys.js';
 import { PressAttack } from './utils/pressAttack.js';
+import { Elite } from './utils/elite.js';
+import { EliteBlow } from './utils/eliteBlow.js';
+import { EliteTemper } from './utils/eliteTemper.js';
+import { EliteMap } from './utils/eliteMap.js';
+import { EliteLook } from './utils/eliteLook.js';
+import { EliteDialog } from './app/EliteDialog.js';
 import { HouseRules } from './utils/houseRules.js';
 import { AbilityWatch } from './utils/abilityWatch.js';
 import { DocumentLinks } from './utils/documentLinks.js';
@@ -76,6 +82,8 @@ Hooks.on('init', () => {
   try { FallBack.install(); } catch (err) { console.error('a5e-mancer | fall back:', err); }
   // Press the Attack: its die against the pressed creature, Exposed, ended by Fall Back - see pressAttack.js
   try { PressAttack.install(); } catch (err) { console.error('a5e-mancer | press the attack:', err); }
+  // The skull at the top of a monster's sheet makes it an elite, figures and all - see elite.js
+  try { Elite.install(); EliteBlow.install(); EliteTemper.install(); EliteMap.install(); EliteLook.install(); EliteDialog.install(); } catch (err) { console.error('a5e-mancer | elite:', err); }
   // The world's House Rules folder: an actor's item follows its master there - see houseRules.js
   try { HouseRules.install(); } catch (err) { console.error('a5e-mancer | house rules:', err); }
 
