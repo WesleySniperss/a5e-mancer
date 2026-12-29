@@ -171,6 +171,11 @@ export function registerSettings() {
     scope: 'client', config: true, type: Boolean, default: true, onChange: quietCanvas
   });
   quietCanvas(game.settings.get(AM.ID, 'quietCanvas'));
+  // A wound to a monster's token without Foundry building its actor twice - see quickTokens.js
+  game.settings.register(AM.ID, 'quickTokens', {
+    name: 'am.settings.quick-tokens.name', hint: 'am.settings.quick-tokens.hint',
+    scope: 'world', config: true, type: Boolean, default: true
+  });
 
   game.settings.register(AM.ID, 'enableRandomize', {
     name: 'am.settings.randomize.name', hint: 'am.settings.randomize.hint',

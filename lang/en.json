@@ -182,6 +182,8 @@
   "am.settings.window-blur.hint": "Foundry blurs the map behind every open window, and the browser works that blur out again each time the map is drawn. It can nearly double the power the graphics card uses, so it is off here. Turn it on to have the blur back in this browser. Nothing changes for the other players.",
   "am.settings.quiet-canvas.name": "Draw the Map Only When It Changes",
   "am.settings.quiet-canvas.hint": "Foundry draws the whole map sixty times a second even when nothing on it moves. With this on, a change is drawn at once, animated lights thirty times a second, slow clouds and fog fifteen, and a map that stands still hardly at all. Icons that turn or pulse without end move in small steps. A cooler computer and a longer battery. Turn it off if something moves in jerks. This browser only.",
+  "am.settings.quick-tokens.name": "No Hitch When a Monster Is Hit",
+  "am.settings.quick-tokens.hint": "For every wound to a monster's token Foundry puts its whole actor together twice, and the game stands still for a moment for everyone. With this the second time is left out. Turn it off if a token ever shows other figures than its sheet.",
   "am.graphics.lost": "A5e Mancer: the graphics card dropped the scene. Sheets, chat and the combat tracker still work.",
   "am.graphics.back": "A5e Mancer: the scene's graphics are back.",
   "am.graphics.gone": "A5e Mancer: the browser has not given the scene's graphics back. Sheets, chat and the combat tracker still work. To get the map back, reload the page (F5). If it stays blank, close the browser completely and open it again.",

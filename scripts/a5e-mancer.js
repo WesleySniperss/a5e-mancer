@@ -14,6 +14,7 @@ import { ItemRepair } from './utils/itemRepair.js';
 import { FreshStyles } from './utils/freshStyles.js';
 import { A5eFixes } from './utils/a5eFixes.js';
 import { StatusOnce } from './utils/statusOnce.js';
+import { QuickTokens } from './utils/quickTokens.js';
 import { TokenVision } from './utils/tokenVision.js';
 import { FeatureAutomation } from './utils/featureAutomation.js';
 import { ForeignMarkup } from './utils/foreignMarkup.js';
@@ -110,6 +111,8 @@ Hooks.on('init', () => {
   try { A5eFixes.conditionText(); } catch (err) { console.error('a5e-mancer | condition text:', err); }
   // "dead" put on by a5e, Monk's Combat Details and Combat Booster at once is put on once - see statusOnce.js
   try { StatusOnce.install(); } catch (err) { console.error('a5e-mancer | status once:', err); }
+  // A monster's token is put together once for a wound and not twice - see quickTokens.js
+  try { QuickTokens.install(); } catch (err) { console.error('a5e-mancer | quick tokens:', err); }
   // A player's initiative with no encounter on their scene goes to the GM's client - see initiativeRelay.js
   try { InitiativeRelay.install(); } catch (err) { console.error('a5e-mancer | initiative relay:', err); }
 

@@ -1104,3 +1104,19 @@ gives both items in one operation, and a wait in the check is for the tokens' ow
 never for the monster's.
 Two minutes, half of it two clients loading. The checks for the sheet itself are in
 `livepatch.mjs` ("the skull pressed", "an elite of another temper").
+
+## `quicktokens.mjs` — live, a GM's client and a player's, with the canvas
+
+    node tools/checks/quicktokens.mjs --url <a copy's url> --user <a GM's user id>
+
+A wound to a monster's token (`QuickTokens`). Foundry writes the change onto the token's
+actor and then puts that whole actor together from nothing once more, which held the page
+still for 0.15 to 0.45 seconds at every hit, on every client. The check counts how often
+an actor is built, and after each of 17 changes builds one anew and holds the two side by
+side, the prepared data too. It ends with a quick way made to come out wrong: that has to be
+seen, put right and not used again.
+
+It counts through `ActorDelta#apply`, which every building goes through. Items are held
+together by id: one given to a token stands last on its actor, and first when Foundry
+builds the actor anew. If a Foundry update makes this fail, the setting **No Hitch When a
+Monster Is Hit** turns the whole thing off.
