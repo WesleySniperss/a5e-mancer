@@ -13,7 +13,10 @@ import { AM } from '../am.js';
  * token wipes out whatever icons lie beneath its picture (Foundry's voidMesh).
  *
  * Only tokens on the map in front of somebody are asked whether they are dead:
- * to ask one of another scene is to have its whole actor put together.
+ * to ask one of another scene is to have its whole actor put together. And while
+ * a token's actor is being put together nobody asks it: it tells of its death in
+ * the middle of that, and whoever asks then has it put together once more, inside
+ * the first time, and again inside that one, until the page gives up.
  */
 export class DeadBelow {
 
@@ -42,25 +45,25 @@ export class DeadBelow {
       finally { lying.forEach((doc, i) => { doc.sort = at[i]; }); }
     };
     Hooks.on('drawToken', (token) => this.settle(token));
-    Hooks.on('applyTokenStatusEffect', (token, status) => { if (status === CONFIG.specialStatusEffects.DEFEATED) this.settle(token); });
+    Hooks.on('applyTokenStatusEffect', (token, status, active) => { if (status === CONFIG.specialStatusEffects.DEFEATED) this.settle(token, !!active); });
     for (const hook of ['createSetting', 'updateSetting']) Hooks.on(hook, (setting) => {
       if (setting.key === `${AM.ID}.deadBelow`) for (const token of canvas?.tokens?.placeables ?? []) this.settle(token);
     });
   }
 
-  /** A token put where it belongs, and drawn there */
-  static settle(token) {
+  /** A token put where it belongs, and drawn there. `dead` when that is known already: its actor may not be ready to be asked */
+  static settle(token, dead) {
     const doc = token?.document, was = doc?.sort;
     if (!doc || token.destroyed) return;
-    this.#lay(doc);
+    this.#lay(doc, dead);
     if (doc.sort === was) return;
     token.renderFlags.set({ refreshState: true });
     if (canvas.tokens?.objects) canvas.tokens.objects.sortDirty = true;   // whom a click finds
   }
 
-  static #lay(doc) {
-    const dead = this.on && !doc._object?.isPreview && !!doc.actor?.statuses?.has(CONFIG.specialStatusEffects.DEFEATED);
-    if (dead) { doc.sort = doc._source.sort - this.UNDER; this.#laid.add(doc); }
+  static #lay(doc, dead) {
+    const below = this.on && !doc._object?.isPreview && (dead ?? !!doc.actor?.statuses?.has(CONFIG.specialStatusEffects.DEFEATED));
+    if (below) { doc.sort = doc._source.sort - this.UNDER; this.#laid.add(doc); }
     else if (this.#laid.delete(doc)) doc.sort = doc._source.sort;
   }
 }

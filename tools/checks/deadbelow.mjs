@@ -10,7 +10,9 @@
  *   - with the setting off it is all Foundry's;
  *   - the dead have a red cross from corner to corner (DeadMark), those too who
  *     died with the skull written into their effect, and no other icon changes;
- *   - a token of another scene is not asked, so its actor is not put together.
+ *   - a token of another scene is not asked, so its actor is not put together;
+ *   - a page that comes in with the dead already lying there has them right, and
+ *     each of their actors is put together once.
  * Everything it makes it deletes.
  *
  *   node tools/checks/deadbelow.mjs --url <a copy's url> --user <a GM's user id> [--shot <file.png>]
@@ -142,6 +144,18 @@ try {
   await ev(`await d.t('Late').actor.effects.find(e => e.name === 'AM asleep').delete(); return 1;`);
   await ev(`await canvas.draw(); await d.until(() => canvas.ready && d.t('Late')?.mesh); await canvas.animatePan({ x: 700, y: 400, scale: 0.8, duration: 10 }); return 1;`);
   await lies('Ogre<Second<Hero<Late Late', 'the scene drawn anew: the same');
+  /* The token's actor not built yet, as on a page just loaded: whoever asks then may set it going without end */
+  const once = await ev(`const doc = d.t('Second').document, times = []; let n = 0;
+    const proto = CONFIG.ActorDelta.documentClass.prototype, make = proto._createSyntheticActor; proto._createSyntheticActor = function (...a) { if (this.parent === doc) n++; return make.apply(this, a); };
+    try { for (const how of [() => doc.prepareData(), () => d.t('Second').draw(), () => doc.actor]) {
+      delete doc.delta; Object.defineProperty(doc, 'delta', { get: doc.schema.fields.delta.initialize(doc._source.delta, doc, {}), configurable: true });
+      n = 0; const lazy = doc.isLazyDelta; await how(); doc.actor; times.push(lazy ? n : 'not lazy');
+    } } finally { proto._createSyntheticActor = make; } return times.join();`);
+  check(once === '1,1,1', 'a dead token whose actor is not built yet: built once, whoever asks first', once);
+  if (!await enter(player, made.player)) throw new Error('the player never got in again');
+  await timed(player, LIB);
+  await pv(`await d.until(() => canvas.scene?.name === 'AM dead check' && ['Hero', 'Ogre', 'Second', 'Late'].every(n => d.t(n)?.mesh)); await canvas.animatePan({ x: 700, y: 400, scale: 0.8, duration: 10 }); return 1;`);
+  await lies('Ogre<Second<Hero<Late Late', 'a player who comes in with the dead lying there: the same');
 
   await ev(`await game.settings.set(d.M, 'deadBelow', false); return 1;`);
   await lies('Hero<Ogre<Second<Late Late', 'the setting off: Foundry\'s own order at once');
