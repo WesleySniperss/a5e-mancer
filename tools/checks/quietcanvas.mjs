@@ -64,6 +64,16 @@ const scene = async () => {
   const u = S.rate(() => { f.uniforms.strength += .01; }); check(u >= 28 && u <= 32, 'a shader told something new on every tick: thirty a second', u);
   const m = S.rate(() => { o.transform._localID++; }); check(m >= 59, 'moving without a stop: every tick', m); }
 
+{ /* A scene that has been still for a while is looked at on every third tick, until somebody stirs */
+  const S = await scene(); let seen = 0; const o = Object.defineProperty(node(), 'visible', { get() { seen++; return true; } }); S.stage.children.push(o); S.QuietCanvas.install();
+  const changed = () => S.QuietCanvas.report().changed;
+  S.tick(60); seen = 0; S.tick(300); check(seen >= 95 && seen <= 105, 'still for half a second: every third tick looks', seen + ' of 300');
+  const slow = [], late = []; for (let k = 0; k < 6; k++) { S.tick(90 + k); const c = changed(); o.transform._localID++; let n = 0; while (changed() === c && n < 20) { S.tick(1); n++; } slow.push(n); }
+  check(Math.max(...slow) <= 3, 'a change nobody announced is on the screen within three ticks', slow.join());
+  for (let k = 0; k < 6; k++) { S.tick(90 + k); const c = changed(); S.QuietCanvas.stir(); o.transform._localID++; S.tick(1); if (changed() !== c + 1) late.push(k); }
+  check(late.length === 0, 'with the mouse moving or the world changing: on its own tick', late.join());
+  S.stage.children.push(node({ shader: new Fog(.1) })); const r = S.rate(); check(r >= 14 && r <= 16, 'clouds over a still scene keep their fifteen a second', r); }
+
 { const S = await scene(); S.stage.children.push(node({ shader: new Fog(.1) })); S.QuietCanvas.install();
   const r = S.rate(); check(r >= 14 && r <= 16, 'slow clouds: fifteen a second', r); check(Math.abs(S.time - 5000) < 80, 'and they are given all the time that passed', S.time.toFixed(0) + ' of 5000 ms'); check(Math.abs(S.ticker.deltaMS - 1000 / 60) < .001, 'the clock is left as it was'); }
 { const S = await scene(); S.stage.children.push(node({ shader: new Fog(2) })); S.QuietCanvas.install(); const r = S.rate(); check(r >= 28 && r <= 32, 'quick fog: thirty', r); }

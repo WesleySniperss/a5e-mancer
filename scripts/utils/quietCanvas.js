@@ -21,6 +21,10 @@ import { AM } from '../am.js';
  *     Rain falls too fast for that and is drawn on every tick;
  *   - nothing: four times a second all the same, for a change this cannot see.
  *
+ * The looking itself costs a little, so once nothing has changed for half a
+ * second only every third tick looks, until something does change, or somebody
+ * moves the mouse, presses a key, or the world changes.
+ *
  * Weather shaders take their time from the clock's last step while they are
  * being drawn, so a drawing after skipped ticks is given the whole of the time
  * since the one before: the clouds keep their speed.
@@ -31,6 +35,9 @@ export class QuietCanvas {
   static IDLE = 4;
   /* After this many changed ticks in a row the next ones are drawn without looking */
   static STREAK = 6;
+  /* After this many looks at a still scene only every CALM-th tick looks */
+  static STILL = 30;
+  static CALM = 3;
 
   static #app = null;
   static #own = null;           // PIXI's Application#render, which the clock used to call itself
@@ -39,6 +46,7 @@ export class QuietCanvas {
   static #at = 0;               // when the scene was last drawn
   static #graph = 0; static #told = 0;    // the comparison's numbers for what is on the screen
   static #streak = 0; static #blind = 0;
+  static #still = 0; static #often = 0;   // looks since the last change; drawings a second for what runs on by itself
   static #stats = null;
 
   /* Kept here and not read from the settings: it is asked on every tick. settings.js sets it. */
@@ -60,11 +68,23 @@ export class QuietCanvas {
     app.ticker.add(this.#tick, this, PIXI.UPDATE_PRIORITY.LOW);
     app.renderer.on('prerender', () => { if (!this.#drawing && !app.renderer.objectRenderer?.renderingToScreen) this.#touched = true; });
     app.renderer.on('resize', () => this.wake());
+    this.#watch();
     this.reset();
   }
 
   /** Draw on the next tick, whatever the comparison says */
   static wake() { this.#touched = true; }
+
+  /** Somebody is at it, here or elsewhere: look on every tick again */
+  static stir() { this.#still = 0; }
+
+  static #watched = false;
+  static #watch() {
+    if (this.#watched) return; this.#watched = true;
+    const stir = () => this.stir();
+    for (const what of ['pointermove', 'pointerdown', 'pointerup', 'wheel', 'keydown', 'keyup']) globalThis.addEventListener?.(what, stir, { capture: true, passive: true });
+    globalThis.game?.socket?.onAny?.(stir);
+  }
 
   static reset() {
     this.#stats = { since: performance.now(), ticks: 0, changed: 0, steady: 0, idle: 0, skipped: 0, looks: 0, lookMs: 0 };
@@ -83,12 +103,17 @@ export class QuietCanvas {
     s.ticks++;
     if (!this.on || this.#blind > 0) { if (this.#blind > 0) this.#blind--; s.changed++; return this.#draw(app, now); }
     let why = null;
+    if (this.#still >= this.STILL && !this.#touched && s.ticks % this.CALM) {
+      /* What runs on by itself is still drawn in time: that needs no look */
+      if (this.#often && since >= 1000 / this.#often - 8) { s.steady++; return this.#draw(app, now); }
+      s.skipped++; return;
+    }
     try {
       look(app.stage);
       s.looks++; s.lookMs += performance.now() - now;
       if (this.#touched || graph !== this.#graph) why = 'changed';
       else {
-        const often = told !== this.#told ? Math.max(rate, this.STEADY) : rate;
+        const often = this.#often = told !== this.#told ? Math.max(rate, this.STEADY) : rate;
         /* half a tick early is on time: the ticks do not fall on the exact millisecond */
         if (often && since >= 1000 / often - 8) why = 'steady';
         else if (since >= 1000 / this.IDLE - 8) why = 'idle';
@@ -99,6 +124,7 @@ export class QuietCanvas {
       if (!this.#failed) { this.#failed = true; AM.log(1, 'Quiet canvas could not compare the scene:', err); }
       why = 'changed';
     }
+    if (why === 'changed') this.#still = 0; else this.#still++;
     if (!why) { s.skipped++; this.#streak = 0; return; }
     s[why]++;
     if (why === 'changed') { if (++this.#streak >= this.STREAK) { this.#streak = 0; this.#blind = 2 * this.STREAK; } }
@@ -123,7 +149,7 @@ export class QuietCanvas {
 let graph = 0;    // what is where, and which picture it shows
 let told = 0;     // what the shaders are told
 let rate = 0;     // drawings a second for what runs on by itself
-let Weather = null, Fog = null, Rain = null, Marker = null;
+let Weather = null, Fog = null, Rain = null, Marker = null, Layer = null;
 /* Combat Booster draws the turn markers itself and spins them on every tick */
 const MARKERS = new Set(['CBTurnMarker', 'CBNextTurnMarker']);
 
@@ -136,6 +162,7 @@ function look(stage) {
   const shaders = foundry.canvas.rendering?.shaders;
   Weather ??= shaders?.AbstractWeatherShader ?? null; Fog ??= shaders?.FogShader ?? null; Rain ??= shaders?.RainShader ?? null;
   Marker ??= foundry.canvas.placeables?.tokens?.TokenTurnMarker ?? null;
+  Layer ??= foundry.canvas.layers?.CanvasLayer ?? null;
   object(stage, false);
   /* A token ring's pulse, wave and shimmer are worked out in the shader from the clock */
   const E = CONFIG.Token.ring?.ringClass?.effects;
@@ -147,7 +174,8 @@ function look(stage) {
 
 function object(o, spins) {
   if (!o.visible) return mix(1);
-  if (!spins && (Marker !== null && o instanceof Marker || o.name && MARKERS.has(o.name))) { spins = true; runs(QuietCanvas.STEADY); }
+  /* A layer works its name out of its options at every question, and is no marker */
+  if (!spins && (Marker !== null && o instanceof Marker || !(Layer !== null && o instanceof Layer) && o.name && MARKERS.has(o.name))) { spins = true; runs(QuietCanvas.STEADY); }
   /* A turn marker turns and swells without end; where it stands is still a change */
   if (spins) { mix(o.position?.x); mix(o.position?.y); }
   else mix(o.transform._localID);

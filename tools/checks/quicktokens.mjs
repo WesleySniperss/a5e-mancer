@@ -136,12 +136,15 @@ try {
     'and a wound after that': `await q.wound('A', 2);`,
     'a grown creature': `await a.update({ 'system.traits.size': 'huge' });`
   };
-  const wrong = [];
+  const wrong = [], builds = [];
   for (const [name, code] of Object.entries(steps)) {
+    await both('q.built = 0; return 1;');
     const token = await ev(`const a = q.token('A').actor; ${code} await q.wait(180); return JSON.stringify([q.hp('A'), q.token('A').actor.name, q.token('A').actor.items.size, q.token('A').actor.effects.size]);`);
     const [mine, theirs] = await both(`return [q.differs('A'), q.differs('B')].filter(Boolean).join();`, `JSON.stringify([q.hp('A'), q.token('A').actor.name, q.token('A').actor.items.size, q.token('A').actor.effects.size]) === ${J(token)}`);
     if (mine || theirs) wrong.push([name, mine, theirs]);
+    builds.push(`${name} ${(await both('return q.built;')).join('/')}`);
   }
+  console.log(`  built for the GM/player: ${builds.join(', ')}`);
   const size = await ev(`return q.size('A');`);
   check(!wrong.length && size > 1000, `after each of ${Object.keys(steps).length} changes the actor is to the last value what Foundry makes of it, on both clients, and so are the ${size} values a5e works out of it`, wrong.length ? wrong : size);
   const end = await both(`const a = q.token('A').actor, b = q.token('B').actor; return [q.hp('A')[0], a.system.abilities.str.value, a.system.abilities.dex.value, b.system.abilities.str.value !== 20, b.system.abilities.dex.value, a.system.attributes.hp.temp, b.system.attributes.hp.temp, a.system.traits.size];`, `q.token('A').actor.system.traits.size === 'huge'`);

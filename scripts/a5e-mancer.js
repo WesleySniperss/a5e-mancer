@@ -15,6 +15,9 @@ import { FreshStyles } from './utils/freshStyles.js';
 import { A5eFixes } from './utils/a5eFixes.js';
 import { StatusOnce } from './utils/statusOnce.js';
 import { QuickTokens } from './utils/quickTokens.js';
+import { DeadBelow } from './utils/deadBelow.js';
+import { DeadMark } from './utils/deadMark.js';
+import { LessWork } from './utils/lessWork.js';
 import { TokenVision } from './utils/tokenVision.js';
 import { FeatureAutomation } from './utils/featureAutomation.js';
 import { ForeignMarkup } from './utils/foreignMarkup.js';
@@ -113,6 +116,12 @@ Hooks.on('init', () => {
   try { StatusOnce.install(); } catch (err) { console.error('a5e-mancer | status once:', err); }
   // A monster's token is put together once for a wound and not twice - see quickTokens.js
   try { QuickTokens.install(); } catch (err) { console.error('a5e-mancer | quick tokens:', err); }
+  // A small change to a character without everything of theirs being validated anew - see lessWork.js
+  try { LessWork.install(); } catch (err) { console.error('a5e-mancer | less work:', err); }
+  // Whoever steps onto a dead creature stays on top of it - see deadBelow.js
+  try { DeadBelow.install(); } catch (err) { console.error('a5e-mancer | dead below:', err); }
+  // A red cross on the dead instead of the white skull - see deadMark.js
+  try { DeadMark.install(); } catch (err) { console.error('a5e-mancer | dead mark:', err); }
   // A player's initiative with no encounter on their scene goes to the GM's client - see initiativeRelay.js
   try { InitiativeRelay.install(); } catch (err) { console.error('a5e-mancer | initiative relay:', err); }
 
@@ -213,7 +222,7 @@ function addStatuses() {
     if (status && !CONFIG.statusEffects.some(s => s.id === status.id)) CONFIG.statusEffects.push(status);
   }
 }
-Hooks.once('ready', () => { try { addStatuses(); } catch (err) { AM.log(1, 'Statuses not added:', err); } });
+Hooks.once('ready', () => { try { addStatuses(); DeadMark.ready(); } catch (err) { AM.log(1, 'Statuses not added:', err); } });
 
 /* ── Compendium browser filter fix ──────────────────────── */
 /* Pure system bugfix (no module UI involved), so it runs even when the module's

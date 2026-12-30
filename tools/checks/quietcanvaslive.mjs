@@ -38,10 +38,10 @@ try {
     if (game.paused) game.togglePause(false, { broadcast: true });
     const app = canvas.app, R = app.renderer, gl = R.gl, W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, A = new Uint32Array(W * H), B = new Uint32Array(W * H);
     const read = (x) => { R.framebuffer.bind(null); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(x.buffer)); };
-    let draws = 0, seen = 0, have = false, n = 0, looked = 0, missed = 0, every = 2; R.on('postrender', () => { if (R.objectRenderer.renderingToScreen) draws++; });
+    let draws = 0, seen = 0, have = false, n = 0, looked = 0, missed = 0, late = 0, every = 2; const LATE = (Q.CALM ?? 1) - 1; R.on('postrender', () => { if (R.objectRenderer.renderingToScreen) draws++; });
     /* Only a tick with a drawing has the picture in the buffer: the browser empties it after showing it */
-    const probe = () => { if (draws !== seen) { seen = draws; read(A); have = true; return; } if (!have || ++n % every) return; looked++;
-      const d = app.ticker.deltaMS; app.ticker.deltaMS = 0; PIXI.Application.prototype.render.call(app); app.ticker.deltaMS = d; seen = draws; read(B); let c = 0; for (let i = 0; i < A.length; i++) if (A[i] !== B[i]) c++; if (c > 40) { missed++; (out.where ??= []).push(now + ': ' + c + ' pixels'); } };
+    const probe = () => { if (draws !== seen) { seen = draws; read(A); have = true; late = 0; return; } if (!have || (!late && ++n % every)) return; looked++;
+      const d = app.ticker.deltaMS; app.ticker.deltaMS = 0; PIXI.Application.prototype.render.call(app); app.ticker.deltaMS = d; seen = draws; read(B); let c = 0; for (let i = 0; i < A.length; i++) if (A[i] !== B[i]) c++; /* a still scene is looked at on every third tick: two ticks late is as it should be */ if (c <= 40) late = 0; else if (++late > LATE) { missed++; (out.where ??= []).push(now + ': ' + c + ' pixels'); } };
     let now = ''; const run = async (name, ms, make, { compare = true, before } = {}) => { let undo; now = name; try { undo = await before?.(); await nap(before ? 700 : 100); have = false; seen = draws; looked = missed = 0; if (compare) app.ticker.add(probe, null, PIXI.UPDATE_PRIORITY.LOW - 1); Q.reset(); const e = make?.(); await nap(ms); const q = Q.report(); app.ticker.remove(probe, null); await e; out.cases[name] = { ...q, looked, missed }; } catch (err) { app.ticker.remove(probe, null); out.cases[name] = { error: String(err?.message ?? err) }; } try { await undo?.(); } catch {} await nap(350); };
     const S = canvas.scene, D = canvas.dimensions, g = D.size, cx = canvas.stage.pivot.x, cy = canvas.stage.pivot.y;
     const actor = game.actors.find(a => a.type === 'character');

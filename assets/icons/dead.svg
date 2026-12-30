@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <filter id="s" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="9"/></filter>
+  </defs>
+  <!-- Two plain lines from corner to corner; under them only a soft shade, so that they are not lost on a red token -->
+  <g fill="none" stroke-linecap="round" stroke-width="38">
+    <path d="M34 34 L478 478 M478 34 L34 478" stroke="#000" stroke-opacity=".45" filter="url(#s)"/>
+    <path d="M34 34 L478 478 M478 34 L34 478" stroke="#d61a1a"/>
+  </g>
+</svg>

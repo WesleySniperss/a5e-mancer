@@ -1120,3 +1120,37 @@ It counts through `ActorDelta#apply`, which every building goes through. Items a
 together by id: one given to a token stands last on its actor, and first when Foundry
 builds the actor anew. If a Foundry update makes this fail, the setting **No Hitch When a
 Monster Is Hit** turns the whole thing off.
+
+## `deadbelow.mjs` — live, a GM's client and a player's, with the canvas
+
+    node tools/checks/deadbelow.mjs --url <a copy's url> --user <a GM's user id> [--shot <file.png>]
+
+A dead creature's token lies under every other (`DeadBelow`, asked 2026-12-29: players
+stepped onto the dead and vanished under them). The hero has to come out on top both in
+the picture and for a click, on both clients, after a drag, after the scene is drawn anew,
+and nothing may be written to the world for it. Tokens are given their `sort` by hand: made
+through the API they all have 0, dropped by a person the next one is higher. Smooth Move
+walks a token for a second after its update, so the check waits until nobody walks.
+On isometric scenes the order is made by the isometric-perspective module itself.
+
+The mark on the dead is looked at here too (`DeadMark`, asked 2026-12-30): a red cross over the
+whole token in place of the white skull, also where an old effect still has the skull's
+picture, and gone when the creature is healed. An icon the GM has chosen in a5e is kept.
+
+## `lesswork.mjs` — live, a GM's client and a player's, no canvas
+
+    node tools/checks/lesswork.mjs --url <a copy's url> --user <a GM's user id>
+
+"Why does Foundry write everything anew when something small changes?" (2026-12-30).
+`LessWork` leaves out what Foundry does twice when it builds a document. The check makes
+every actor and every scene of the world with it and without, and compares all their data
+and all that the system works out, some 60 MB; then broken data in 14 ways and three
+manners of making (refused, repaired, set aside), wrong changes, and the time it takes.
+A new monster with three tokens put down at once is made both ways: a5e writes into the
+effects of each of its 47 basic actions whose they are, 17 updates, and Foundry rebuilt
+every token at each (five ogres held the page for 14 seconds). One update now, and the
+same outcome for the monster, its tokens and the player's page.
+The system gives a new spell book a random id each time, so ids the data did not have are
+numbered as they come. **Run it first after a Foundry or an a5e update**: a difference in
+"every actor" means the short way is no longer the same way, and the setting **Less Work
+for Small Changes** has to be switched off by default until it is.

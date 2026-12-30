@@ -171,9 +171,20 @@ export function registerSettings() {
     scope: 'client', config: true, type: Boolean, default: true, onChange: quietCanvas
   });
   quietCanvas(game.settings.get(AM.ID, 'quietCanvas'));
+  // What Foundry works out twice for every small change is worked out once - see lessWork.js
+  game.settings.register(AM.ID, 'lessWork', {
+    name: 'am.settings.less-work.name', hint: 'am.settings.less-work.hint',
+    scope: 'world', config: true, type: Boolean, default: true
+  });
+
   // A wound to a monster's token without Foundry building its actor twice - see quickTokens.js
   game.settings.register(AM.ID, 'quickTokens', {
     name: 'am.settings.quick-tokens.name', hint: 'am.settings.quick-tokens.hint',
+    scope: 'world', config: true, type: Boolean, default: true
+  });
+  // A dead creature's token lies under every other - see deadBelow.js
+  game.settings.register(AM.ID, 'deadBelow', {
+    name: 'am.settings.dead-below.name', hint: 'am.settings.dead-below.hint',
     scope: 'world', config: true, type: Boolean, default: true
   });
 
