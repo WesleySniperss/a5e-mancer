@@ -3622,6 +3622,58 @@ button.lu-levels-title {
     flex: 0 0 18px;
 }
 
+.chat-message .am-spell-condition:not(:has(img)) {
+    padding-left: 10px;
+}
+
+/* An elite's choices (app/EliteDialog.js): one of Foundry's own forms, painted by whoever
+   paints those. Only the list of its abilities is laid out here. */
+.am-elite-dialog .am-elite {
+    gap: 0.5rem;
+    min-height: 0;
+}
+
+.am-elite-dialog .am-elite p {
+    margin: 0;
+}
+
+.am-elite-dialog .am-elite .form-group {
+    gap: 0.25rem 0.5rem;
+}
+
+.am-elite-dialog .form-group:has(> .form-fields > input[type="checkbox"]) > .form-fields {
+    flex: none;
+    width: auto;
+}
+
+.am-elite-dialog .am-elite-deeds {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 0.25rem 0;
+    padding: 0;
+    list-style: none;
+}
+
+.am-elite-dialog .am-elite-deeds li {
+    display: flex;
+    gap: 0.75rem;
+    margin: 0;
+}
+
+.am-elite-dialog .am-elite-deeds img {
+    flex: 0 0 auto;
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 0;
+    object-fit: contain;
+}
+
+.am-elite-dialog .am-elite-answer {
+    color: var(--color-form-hint);
+    font-size: var(--font-size-13, 0.8125rem);
+}
+
 /* Magic maneuvers on a spell's card (utils/magicCast.js): the label on a line of
    its own above the buttons, and on each what it costs */
 .chat-message .am-magic-row .am-spell-conditions__label {

@@ -503,7 +503,7 @@ export class MagicEffects {
     const heard = (what, act) => (...args) => { act(...args)?.catch?.(err => AM.log(1, `Magic maneuvers, ${what}:`, err)); };
     Hooks.on('createChatMessage', heard('a card', (message) => this.#onCard(message)));
     Hooks.on('combatTurnChange', heard('a turn', (combat, previous, current) => this.#onTurn(combat, current)));
-    Hooks.on('moveToken', heard('a move', (token, movement) => this.#onMove(token, movement)));
+    Hooks.on('moveToken', heard('a move', (token, movement, operation) => (operation?.a5eMancer?.forced ? null : this.#onMove(token, movement))));
     Hooks.on('deleteActiveEffect', heard('an effect ending', (effect, options) => (options?.amMagic ? null : this.#onEffectGone(effect))));
   }
 
@@ -683,8 +683,8 @@ export class MagicEffects {
     /* Reactions nobody took: their moment has passed */
     const stale = game.messages.contents.slice(-60).filter(m => m.flags?.[AM.ID]?.magicAsk && m.whisper.length && m.flags[AM.ID].magicAsk.id !== 'farsight' && Date.now() - m.timestamp > 60000);
     if (stale.length) await ChatMessage.deleteDocuments(stale.map(m => m.id));
-    const actor = combat.combatants.get(current?.combatantId)?.actor;
-    const venom = this.marksOf(actor, 'poison')[0];
+    const now = combat.combatants.get(current?.combatantId), actor = now?.actor;
+    const venom = now?.flags?.[AM.ID]?.second ? null : this.marksOf(actor, 'poison')[0]; // an elite's second turn (EliteTurns)
     if (!venom) return;
     const { dc, ability, die } = venom.flags[AM.ID][MARK];
     await this.#askSave(actor, { what: 'poison', ability, dc }, this.#line(venom.name, game.i18n.format('am.magic.venom-turn', {

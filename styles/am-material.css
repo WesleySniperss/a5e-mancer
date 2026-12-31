@@ -870,7 +870,7 @@ body.crlngn-ui.cui-font-ui { --am-plain-font: var(--crlngn-font-family, "Work Sa
 }
 /* One font a card: the theme gives every span and button its own, unlayered */
 .chat-message.a5e-chat-card.yf-card :is(.save-prompt, .am-spell-conditions, .a5e-chat-card__footer, .region-template-button),
-.chat-message.a5e-chat-card.yf-card :is(.save-prompt, .am-spell-conditions, .a5e-chat-card__footer, .a5e-chat-card__header, .a5e-summary-wrapper) :is(span, button, time) { font-family: var(--yf-chat-font-family, var(--yf-font-family)) !important; }
+.chat-message.a5e-chat-card.yf-card :is(.save-prompt, .am-spell-conditions, .a5e-chat-card__footer, .a5e-chat-card__header, .a5e-summary-wrapper, .am-chat-card) :is(span, button, time) { font-family: var(--yf-chat-font-family, var(--yf-font-family)) !important; }
 .chat-message.a5e-chat-card.yf-card :is(.a5e-chat-card__header__time, .a5e-chat-card__footer, .a5e-chat-card__footer .spell-level) { color: var(--a5e-chat-card-color-medium) !important; opacity: 1; }
 /* The number is what the card is for: the style's own text colour, not its dimmest */
 .chat-message.a5e-chat-card.yf-card .roll-container .roll:not(.roll--max, .roll--min) { color: var(--yf-chat-content-text, var(--yf-text-color)) !important; }
@@ -970,6 +970,50 @@ body.crlngn-ui.cui-font-ui { --am-plain-font: var(--crlngn-font-family, "Work Sa
 .chat-message.a5e-chat-card .am-fallback .am-spell-condition { padding-inline-start: 0.75rem; }
 .chat-message.a5e-chat-card .am-magic-half { padding-inline-start: 0.75rem; }
 .chat-message.a5e-chat-card .am-magic-cost { font-variant-numeric: tabular-nums; }
+.chat-message.a5e-chat-card .am-spell-condition:not(:has(img)) { padding-inline-start: 0.75rem; }
+
+/* Our own messages in the same clothes (utils/cardLook.js): an elite's abilities, and every
+   note. How a row is laid out a5e says only of parts with Svelte's marks, so it is said
+   again here; the colours are the card's own. */
+.chat-message.a5e-chat-card .am-chat-card > .description-block:first-child { padding-block-start: 0; border: 0; }
+.chat-message.a5e-chat-card .am-chat-card :is(.am-condition-note, .am-deed-line, .am-save-ends p) { margin: 0; font-style: normal; }
+.chat-message.a5e-chat-card .am-chat-card .am-save-ends { display: flex; flex-direction: column; gap: 0.5rem; }
+.chat-message.a5e-chat-card .am-chat-card .am-spell-conditions { padding: 0; }
+.chat-message.a5e-chat-card .am-chat-card :is(.rolls, .prompts) { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.chat-message.a5e-chat-card .am-chat-card .roll-container { display: flex; flex-wrap: wrap; align-items: center; row-gap: 0.375rem; margin: 0; }
+.chat-message.a5e-chat-card .am-chat-card .roll { display: flex; justify-content: center; align-items: center; font-weight: 700; cursor: default; }
+.chat-message.a5e-chat-card .am-chat-card .roll-header { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; text-align: start; }
+.chat-message.a5e-chat-card .am-chat-card .roll-label { margin: 0; border: 0; color: inherit; }
+.chat-message.a5e-chat-card .am-chat-card :is(.roll-sublabel, .subtitle) { display: block; color: var(--a5e-chat-card-color-medium) !important; }
+.chat-message.a5e-chat-card .am-chat-card .roll-sublabel::first-letter { text-transform: uppercase; }
+.chat-message.a5e-chat-card .am-chat-card .roll-container > .am-spell-conditions { flex: 1 0 100%; padding-inline-start: 3.5rem; }
+.chat-message.a5e-chat-card .am-chat-face { flex: 0 0 auto; width: 2.25rem; height: 2.25rem; margin-inline: 0.25rem; border: 0; border-radius: var(--md-corner-s); object-fit: cover; object-position: top; }
+.chat-message.a5e-chat-card .am-chat-live { cursor: pointer; }
+.chat-message.a5e-chat-card .am-chat-live:hover,
+.chat-message.a5e-chat-card .am-chat-press:hover { background-image: linear-gradient(color-mix(in srgb, currentColor 8%, transparent) 0 0) !important; }
+/* A row to press, as a5e's saving throw is */
+.chat-message.a5e-chat-card .am-chat-press { display: flex; justify-content: flex-start; align-items: center; gap: 0.75rem; width: 100%; height: auto; min-height: 3rem; margin: 0; padding: 0.375rem 0.5rem; border: 0 !important; border-radius: var(--md-corner-s); background: var(--am-row) !important; box-shadow: none; color: inherit !important; text-align: start; cursor: pointer; }
+.chat-message.a5e-chat-card .am-chat-press img { flex: 0 0 auto; width: 2.25rem; height: 2.25rem; margin-inline: 0.25rem; border: 0; object-fit: contain; }
+.chat-message.a5e-chat-card .am-chat-press-words { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; }
+.chat-message.a5e-chat-card .am-chat-press .title { color: var(--a5e-chat-card-color) !important; font-size: 0.8125rem; font-weight: 600; line-height: 1.125rem; }
+.chat-message.a5e-chat-card .am-chat-press .subtitle { font-size: 0.75rem; line-height: 1rem; }
+.chat-message.a5e-chat-card.yf-card.yf-message-card-surfaces-enabled .am-chat-press :is(.title, .subtitle) { color: var(--yf-card-body-text, var(--yf-chat-content-text, var(--yf-text-color))) !important; }
+/* A button with a picture alone: round as a5e's own beside a roll, and one that keeps quiet */
+.chat-message.a5e-chat-card :is(.am-chat-round, .am-chat-quiet) { display: grid; place-items: center; flex: 0 0 auto; width: 2rem; height: 2rem; min-height: 0; margin: 0; padding: 0; border: 0 !important; border-radius: 50%; box-shadow: none; font-size: 0.875rem; cursor: pointer; }
+.chat-message.a5e-chat-card:not(.yf-card) .am-chat-round { background: var(--md-secondary-container) !important; color: var(--md-on-secondary-container) !important; }
+.chat-message.a5e-chat-card.yf-card .am-chat-round { background: var(--yf-card-button-bg, rgb(255 255 255 / 0.08)) !important; color: var(--yf-card-button-text, var(--yf-chat-content-text, var(--yf-text-color))) !important; }
+.chat-message.a5e-chat-card .am-chat-quiet { width: 1.5rem; height: 1.5rem; margin-inline-start: -0.25rem; background: none !important; color: inherit !important; font-size: 0.75rem; opacity: 0.7; }
+.chat-message.a5e-chat-card .am-chat-quiet:is(:hover, :focus-visible) { background: color-mix(in srgb, currentColor 14%, transparent) !important; opacity: 1; }
+/* The card's own buttons, along its foot */
+.chat-message.a5e-chat-card .am-chat-buttons { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.chat-message.a5e-chat-card .am-chat-card :is(.am-chat-button, .am-save-ends button) { display: flex; justify-content: center; align-items: center; gap: 0.5rem; flex: 1 1 auto; width: auto; height: 2.25rem; min-height: 0; margin: 0; padding: 0 0.625rem; border: 0 !important; border-radius: var(--md-corner-s); background: var(--am-row) !important; box-shadow: none; color: inherit !important; font-size: 0.8125rem; font-weight: 600; line-height: 1.125rem; cursor: pointer; }
+.chat-message.a5e-chat-card .am-chat-card :is(.am-chat-button-main, .am-save-ends button) { background: color-mix(in srgb, currentColor 18%, transparent) !important; }
+.chat-message.a5e-chat-card .am-chat-card :is(.am-chat-button, .am-save-ends button):hover { background: color-mix(in srgb, currentColor 26%, transparent) !important; }
+/* An elite's ability: whoever is left out, and the part only the GM sees */
+.chat-message.a5e-chat-card :is(.am-deed, .am-elite-gm) { display: flex; flex-direction: column; gap: 0.5rem; }
+.chat-message.a5e-chat-card .am-deed-spared > :is(.am-chat-face, .roll-header) { opacity: 0.55; }
+.chat-message.a5e-chat-card .am-deed-save-failed { font-weight: 600; }
+.chat-message.a5e-chat-card .am-elite-gm { padding-block-start: 0.5rem; border-block-start: 1px dashed var(--am-row-line); }
 
 /* The last line: level, components */
 .chat-message.a5e-chat-card > hr.a5e-rule { display: none !important; }
@@ -979,17 +1023,3 @@ body.crlngn-ui.cui-font-ui { --am-plain-font: var(--crlngn-font-family, "Work Sa
 @media (prefers-reduced-motion: reduce) {
   .application.a5e-mancer-app .window-content * { transition: none !important; }
 }
-
-/* ── An elite's two choices (EliteDialog) ─────────────────────────────────── */
-.application.am-elite-dialog .am-elite { display: flex; flex-direction: column; font-size: 0.875rem; line-height: 1.25rem; }
-.application.am-elite-dialog .am-elite p { margin: 0; }
-.application.am-elite-dialog .am-elite-got { padding-bottom: 0.75rem; color: var(--md-on-surface-variant); }
-.application.am-elite-dialog .am-elite-field { display: grid; gap: 0.25rem; }
-.application.am-elite-dialog .am-elite-label { color: var(--md-primary); font-size: 0.75rem; font-weight: 600; line-height: 1rem; }
-.application.am-elite-dialog .am-elite select { width: 100%; }
-.application.am-elite-dialog .am-elite .am-hint { padding: 0.25rem 0 0.875rem; }
-.application.am-elite-dialog .am-elite-tick { display: flex; align-items: center; gap: 0.625rem; min-height: 2rem; cursor: pointer; }
-.application.am-elite-dialog .am-elite-tick input { flex: 0 0 auto; margin: 0; }
-.application.am-elite-dialog .am-elite-says { margin-top: 0.75rem; padding: 0.75rem 1rem; border-radius: var(--md-corner-m); background: var(--md-surface-high); }
-.application.am-elite-dialog .am-elite-says p { margin-top: 0.25rem; }
-.application.am-elite-dialog .am-elite-foot { display: flex; justify-content: flex-end; align-items: center; gap: 0.5rem; padding-top: 1rem; }

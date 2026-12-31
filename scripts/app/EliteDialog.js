@@ -1,19 +1,27 @@
 import { AM } from '../am.js';
+import { deedPicture, KINDS } from '../data/eliteKinds.js';
 import { Elite } from '../utils/elite.js';
-import { EliteBlow } from '../utils/eliteBlow.js';
+import { EliteCard } from '../utils/eliteCard.js';
 import { EliteTemper } from '../utils/eliteTemper.js';
+import { EliteTies } from '../utils/eliteTies.js';
+import { EliteTurns } from '../utils/eliteTurns.js';
 import { FallBack } from '../utils/fallBack.js';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
 /**
- * An elite's two choices: whom it goes for and what it strikes with.
+ * An elite's choices: whom it goes for, how it fights, and of what kind its three
+ * abilities are; each of them is told there, with what the party can do about it.
  *
  * It opens beside the sheet when the skull has made a creature elite, with
  * everything chosen already, so closing it is an answer too. Afterwards it is
  * reached from the sheet's own menu, or by the right button on the skull: most
  * monsters here open in a5e's sheet, where nothing else of ours stands.
  * Every choice is written at once. One window for all elites, not one apiece.
+ *
+ * It is one of Foundry's own forms, and has no style of this module (2026-12-30: "the
+ * interface, please, make it match the general interface"): Carolingian UI, or any other
+ * theme, paints it as it paints Foundry's.
  */
 export class EliteDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 
@@ -26,14 +34,17 @@ export class EliteDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static DEFAULT_OPTIONS = {
     id: 'a5e-mancer-elite',
-    tag: 'div',
-    classes: ['a5e-mancer-app', 'am-app', 'am-elite-dialog'],
-    position: { width: 440, height: 'auto' },
-    window: { icon: 'fa-solid fa-skull', resizable: false, minimizable: true },
+    tag: 'form',
+    classes: ['am-elite-dialog'],
+    position: { width: 600, height: 'auto' },
+    window: { icon: 'fa-solid fa-skull', resizable: false, minimizable: true, contentClasses: ['standard-form'] },
     actions: { eliteTell: EliteDialog.#onTell, eliteOrdinary: EliteDialog.#onOrdinary }
   };
 
-  static PARTS = { main: { template: 'modules/a5e-mancer/templates/elite-dialog.hbs' } };
+  static PARTS = {
+    main: { template: 'modules/a5e-mancer/templates/elite-dialog.hbs', scrollable: [''] },
+    footer: { template: 'templates/generic/form-footer.hbs' }
+  };
 
   get title() {
     return game.i18n.format('am.elite.title', { name: this.actor?.token?.name ?? this.actor?.name ?? '' });
@@ -43,11 +54,7 @@ export class EliteDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static install() {
     Elite.onTurned = async (actor) => {
-      const elite = !!actor.system.details?.elite, strike = Elite.of(actor)?.strike;
-      if (elite && EliteBlow.KINDS.includes(strike) && !(await EliteBlow.give(actor, strike))) {
-        await actor.update({ [`flags.${AM.ID}.${Elite.FLAG}.strike`]: 'half' });
-      }
-      if (elite && actor.system.details.elite) await this.show(actor);
+      if (actor.system.details?.elite) await this.show(actor);
       else if (this.#open?.actor?.uuid === actor.uuid) await this.#open.close();
     };
     Hooks.on('getHeaderControlsActorSheetV2', (app, controls) => {
@@ -97,6 +104,7 @@ export class EliteDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   static async show(actor) {
     if (!actor || !game.user.isGM) return null;
     await Elite.adopt(actor);
+    await Elite.takeBlow(actor);
     const open = this.#open?.rendered ? this.#open : (this.#open = new EliteDialog(actor));
     open.actor = actor;
     return open.render({ force: true, position: open.rendered ? {} : this.#beside(actor), window: { title: open.title } });
@@ -124,26 +132,26 @@ export class EliteDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 
   async _prepareContext() {
     const say = (key, data) => data ? game.i18n.format(`am.elite.${key}`, data) : game.i18n.localize(`am.elite.${key}`);
-    const actor = this.actor, elite = Elite.of(actor) ?? {}, made = !!elite.hp, strike = elite.strike ?? '', who = elite.who ?? '';
-    const blow = EliteBlow.of(actor), size = actor.system.traits?.size, main = EliteBlow.mainAttack(actor);
-    const options = (list) => list.map(([value, label]) => ({ value, label, selected: value === strike }));
-    const groups = [];
-    const own = EliteBlow.own(actor);
-    if (main) groups.push({ label: say('group-blow'), options: options([
-      ['sweep', say('strike-sweep', { cone: EliteBlow.CONE[size] ?? 15 })],
-      ['leap', say('strike-leap', { feet: EliteBlow.BURST })],
-      ['share', say('strike-share', { feet: EliteBlow.BURST })]]) });
-    if (own.length) groups.push({ label: say('group-own'), options: options(own.map(b => [b.item.id, b.item.name])) });
-    groups.push({ label: say('group-more'), options: options(made ? [['half', say('strike-half')], ['double', say('strike-double')]] : [['', say('strike-none')]]) });
-    const figures = blow ? EliteBlow.figures(actor, blow) : '';
+    const actor = this.actor, elite = Elite.of(actor) ?? {}, made = !!elite.hp, who = elite.who ?? '', way = EliteTurns.way(actor), kind = EliteTemper.kind(actor);
+    const goes = EliteTemper.goes(actor), deed = (id) => ({
+      img: deedPicture(id), name: EliteTies.say(`${id}.name`), rule: EliteCard.rule(id, goes), answer: say('answers-with', { text: EliteTies.say(`${id}.answer`) })
+    });
+    /* Its figures are its own damage, or the book's: more damage goes only with those doubled here */
+    const rule = EliteTemper.rule(actor), legendary = Elite.legendary(actor), ways = made ? [...(legendary || way === '' ? [''] : []), 'acts', 'twice', 'half', 'double'] : ['', 'acts', 'twice'];
     return {
+      id: this.id,
       got: [made ? say('got', { hp: elite.hp.set, was: elite.hp.base }) : say('got-book'), elite.healed ? say('got-healed', elite.healed) : ''].filter(Boolean).join(' '),
       who: ['', ...EliteTemper.WHO].map(value => ({ value, label: say(`who-${value || 'none'}`), selected: value === who })),
       whoHint: say(`hint-${who || 'none'}`),
-      groups, figures,
-      timed: !!blow?.item.system.requiresBloodied || (!!blow?.kind && elite.from === 'start'),
-      start: elite.from === 'start', answer: !!elite.answer, look: elite.look !== false,
-      rule: EliteTemper.rule(actor)
+      wayHint: legendary && way === '' ? say('hint-legendary') : '',
+      ways: ways.map(value => ({ value, label: say(`way-${value || 'none'}`), selected: value === way })),
+      kinds: way === 'acts' ? Object.keys(KINDS).map(value => ({ value, label: EliteTies.say(`kind.${value}`), selected: value === kind })) : null,
+      deeds: way === 'acts' ? EliteTemper.deeds(actor).map(deed) : null,
+      answer: !!elite.answer, look: elite.look !== false,
+      buttons: [
+        { type: 'button', action: 'eliteOrdinary', icon: 'fa-solid fa-rotate-left', label: 'am.elite.ordinary' },
+        ...(rule ? [{ type: 'button', action: 'eliteTell', icon: 'fa-solid fa-comment', label: 'am.elite.tell', tooltip: FallBack.esc(rule) }] : [])
+      ]
     };
   }
 
@@ -166,19 +174,7 @@ export class EliteDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   async #write(actor, key, value) {
-    const path = (k) => `flags.${AM.ID}.${Elite.FLAG}.${k}`;
-    if (!actor.system.details?.elite) return;
-    if (key === 'strike') {
-      const from = Elite.of(actor)?.from;
-      /* The new blow is there before it is named, the old one goes after */
-      if (EliteBlow.KINDS.includes(value) && !(await EliteBlow.give(actor, value, { from }))) value = 'half';
-      await actor.update({ [path('strike')]: value });
-      if (!EliteBlow.KINDS.includes(value)) await EliteBlow.give(actor, null);
-    } else if (key === 'start') {
-      await actor.update({ [path('from')]: value ? 'start' : 'bloodied' });
-      const blow = EliteBlow.of(actor);
-      if (blow?.kind) await blow.item.update({ 'system.requiresBloodied': !value });
-    } else await actor.update({ [path(key)]: value });
+    if (actor.system.details?.elite) await actor.update({ [`flags.${AM.ID}.${Elite.FLAG}.${key}`]: value });
   }
 
   static async #onTell() {

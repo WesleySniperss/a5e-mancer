@@ -1033,9 +1033,14 @@ the screen pixel by pixel: a difference is a change that was missed.
 
 Written with the Material look (2026-12-27). Walks every step and mode of the
 builder, the level-up window and the pickers, also as small as a laptop makes them,
-the window of an elite's choices, and one chat card of each kind the world has, and asks of every text whether it can
+the window of an elite's choices, its cards in a fight (what it gets ready with the GM's part,
+its second turn, an ability before and after, a hero held), and one chat card of each kind the world has, and asks of every text whether it can
 be read against what is behind it (4.5:1, large ones and icons 3:1), whether its box
-cuts it, and of every control whether a press in its middle lands on it. A look is a
+cuts it, and of every control whether a press in its middle lands on it. Of the elite it
+asks one thing more (2026-12-30: "the interface, please, make it match the general
+interface"): its window is laid beside Foundry's Prototype Token form and its cards beside
+a5e's own card of a greatclub, and fonts, colours, corners and sizes must be the same part
+by part, in every look. A look is a
 set of modules and an interface scheme: the user's own is `theme+yf`. The world's
 module setting is changed for a look and put back at the end; a run that is killed
 leaves it changed. What it found the first time: the footer of a small builder wider
@@ -1082,18 +1087,29 @@ window of its own, one held outside the page - keeps its text and answers a clic
 It has the cards a5e drew blank as well: an effect since deleted, one kept as a bare id,
 and a card whose item is gone drawn twice at once.
 
+## `cardlook.mjs` — live, no canvas
+
+    node tools/checks/cardlook.mjs --url <a copy's url> --user <a GM's user id>
+
+Our own messages in a5e's clothes (`utils/cardLook.js`): a note gets a portrait, the
+name, the time and the bin; a whisper says whom it is for; what stood over a message, a
+name with markup in it and the button of a repeated save survive; a chat line, somebody
+else's card and a5e's own are let be; after a reload it is all the same. Half a minute.
+A trap it was written after: `.am-card` is a card of the builder's, with no window before
+it in the rule, so the chat's parts are `am-chat-…`.
+
 ## `elite.mjs` — live, a GM's client and a player's, with the canvas
 
     node tools/checks/elite.mjs --url <a copy's url> --user <a GM's user id>
 
-The skull that makes any monster an elite (`Elite`), the blow it gets (`EliteBlow`),
-whom it goes for (`EliteTemper`, `EliteZone`), what of it is on the map (`EliteMap`) and
+The skull that makes any monster an elite (`Elite`), whom it goes for (`EliteTemper`) and
 the flame round its token (`EliteLook`). It presses the skull on a5e's sheet and on ours
 and has the monster back to the letter, one given half of its hit points back as well; turns
 a token alone and a sidebar actor with its tokens, also twice and three times in a hurry;
-rolls its damage three ways; then fights a round with four heroes: who the temper names, who is under the
-cone and who is safe behind a wall, the GM's button, a shared blow, the legendary answer,
-and what the player sees. An elite of the book must never be doubled.
+rolls its damage as each way of fighting has it; then fights a round with four heroes: who the
+temper names, the legendary answer, and what the player sees. An elite of the book must never
+be doubled, and one with a blow of 2.99.16 or 2.99.17 loses that item when its fight begins.
+Its three abilities and its second turn have a check of their own, `eliteacts.mjs`.
 
 A token's document holds the place it is *drawn* at while it walks, `_source` where it
 is going: zones and distances are reckoned from the second, only the drawing from the
@@ -1104,6 +1120,22 @@ gives both items in one operation, and a wait in the check is for the tokens' ow
 never for the monster's.
 Two minutes, half of it two clients loading. The checks for the sheet itself are in
 `livepatch.mjs` ("the skull pressed", "an elite of another temper").
+
+## `eliteacts.mjs` — live, a GM's client and a player's, with the canvas
+
+    node tools/checks/eliteacts.mjs --url <a copy's url> --user <a GM's user id> [--only deeds|turns] [--deed <id>,<id>...]
+
+An elite's three abilities and its second turn (`EliteTurns`, `EliteActs`, `EliteDeeds`,
+`EliteDoing`, `EliteCard`, `EliteTies`, `EliteMap`). `deeds` does all forty-five from the button
+on their card and asks whom each caught and what became of them; `turns` what they leave behind
+(fire, slime, a chain, a swallowed hero), the second turn in the order of turns, the word a round
+ahead, the GM's three chips, the player's save on the card, the zone on the map, and that the end
+of the fight leaves nothing. A minute and a half each. `--deed` runs only the abilities named.
+
+The dice are held: a page's `CONFIG.Dice.randomUniform` is Foundry's own way to it, so a hit of
+the ogre's club is 6 or 20. A token's place is asked of `_source`: `document.x` follows the picture
+while it slides. A failure lists which parts of what was expected were not so. An ability is asked
+about in `eliteDeeds.js` alone; a new one needs a case here, or the last line of `deeds` fails.
 
 ## `quicktokens.mjs` — live, a GM's client and a player's, with the canvas
 
@@ -1118,7 +1150,11 @@ seen, put right and not used again.
 
 It counts through `ActorDelta#apply`, which every building goes through. Items are held
 together by id: one given to a token stands last on its actor, and first when Foundry
-builds the actor anew. If a Foundry update makes this fail, the setting **No Hitch When a
+builds the actor anew. The last case asks the server what it keeps of a new token's first
+change: Foundry 14.370 forgets it when the token is named like its monster (its difference is
+`null` then), so an elite made of a fresh token was an ordinary one after the next reload.
+`A5eFixes.ownDelta` gives every such token an empty difference; the check says when Foundry
+no longer needs it. If a Foundry update makes this fail, the setting **No Hitch When a
 Monster Is Hit** turns the whole thing off.
 
 ## `deadbelow.mjs` — live, a GM's client and a player's, with the canvas

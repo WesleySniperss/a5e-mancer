@@ -1,4 +1,5 @@
 import { AM } from '../am.js';
+import { KINDS, kindOf } from '../data/eliteKinds.js';
 import { FallBack } from './fallBack.js';
 
 /**
@@ -13,10 +14,10 @@ import { FallBack } from './fallBack.js';
  *     half left gets half of its hit points back on top of that (asked
  *     2026-12-29), be it down already: an enemy that rises as an elite in the
  *     middle of the fight;
- *   - one of three: half as much damage again, twice the damage once bloodied,
- *     or a blow of its own once bloodied (EliteBlow). The book's elites have
- *     one of them and not two: the Owlbear Recluse has its blows and an
- *     Owlbear's claws;
+ *   - a second turn in the round, with one of three abilities of its kind
+ *     (EliteTurns, EliteActs; asked 2026-12-30). Or, if the GM would rather,
+ *     what the book gives an elite instead: half as much damage again, or twice
+ *     the damage once bloodied. One of these and not two, as in the book;
  *   - Elite Recovery, from a5e's own compendium.
  * It hangs on the mark and not on a button, so it is the same from a5e's sheet,
  * from ours and for one token on the map. Pressed again, everything is as it
@@ -25,7 +26,8 @@ import { FallBack } from './fallBack.js';
  * A monster that is elite in the book comes with the mark and is not doubled:
  * only turning it on here does that. Turned off, it is remembered as the
  * book's (`book`), so that turned on again it is not doubled then either. It
- * goes for somebody like any other, and strikes with an ability of its own.
+ * goes for somebody like any other, and fights as it is printed until the GM
+ * gives it a second turn.
  *
  * The damage is worked out as the dice are rolled, on a5e's own damage roll, so
  * no formula on the monster is rewritten and every way of attacking has it.
@@ -44,7 +46,7 @@ export class Elite {
     try { return game.settings.get(AM.ID, 'eliteRule') !== false; } catch { return true; }
   }
 
-  /** What this module keeps on an elite: { hp, healed, strike, who, from, answer, look }; null for a creature it has nothing to do with, and for all of them with the rule off. `hp` is there when it was made elite here */
+  /** What this module keeps on an elite: { hp, healed, kind, who, strike: how it fights (EliteTurns.way), answer, look, book }; null for a creature it has nothing to do with, and for all of them with the rule off. `hp` is there when it was made elite here */
   static of(actor) {
     const kept = actor?.system?.details?.elite && actor.flags?.[AM.ID]?.[this.FLAG];
     return kept && this.on ? kept : null;
@@ -121,7 +123,7 @@ export class Elite {
     const now = 2 * value + (hurt ? whole : 0); // half of what it can have now is all it could have before
     return {
       [`${HP}.baseMax`]: set, [`${HP}.value`]: now,
-      [flag]: { hp: { base, set }, ...(hurt ? { healed: { was: value, now } } : {}), strike: 'half', who: '', from: 'bloodied', answer: false, ...this.propose?.(actor) }
+      [flag]: { hp: { base, set }, ...(hurt ? { healed: { was: value, now } } : {}), answer: false, ...this.propose(actor) }
     };
   }
 
@@ -136,12 +138,17 @@ export class Elite {
     return { [flag]: null, [`${HP}.baseMax`]: base, [`${HP}.value`]: had ?? (value > 0 ? Math.max(1, left) : value) };
   }
 
-  /** (actor, book) => { strike, who }: what a creature just made elite, or an elite of the book, starts with; filled in by EliteBlow */
-  static propose = null;
-  /** (actor, item) => how many bear this item's damage together, filled in by EliteBlow */
-  static shares = null;
-  /** (actor) => the blow it is to strike with and has not got yet, as an item's data; null for none. Filled in by EliteBlow */
-  static blow = null;
+  /** What a creature just made elite starts with, by its kind. One of the book has its own attacks for that, a legendary one its own turns */
+  static propose(actor, book = false) {
+    const kind = kindOf(actor);
+    return { kind, who: KINDS[kind].who, strike: book || this.legendary(actor) ? '' : 'acts' };
+  }
+
+  /** Does it act out of turn already, by legendary actions of its own? */
+  static legendary(actor) {
+    return actor.items.some(i => Object.values(i._source.system?.actions ?? {}).some(a => a?.activation?.type === 'legendaryAction'));
+  }
+
   /** (actor, elite) => void, on the client that pressed the skull, once the rest is done */
   static onTurned = null;
 
@@ -178,10 +185,10 @@ export class Elite {
     for (const combat of game.combats) for (const c of combat.getCombatantsByActor(actor)) if (c.defeated) await c.update({ defeated: false });
   }
 
-  /** An elite of the book gets nothing added, only whom it goes for and which of its own abilities it does it with. Once: after that it is the GM's */
+  /** An elite of the book gets nothing added, only whom it goes for. Once: after that it is the GM's */
   static async adopt(actor) {
     if (!this.on || !game.user.isGM || !actor?.system?.details?.elite || actor.flags?.[AM.ID]?.[this.FLAG]?.who !== undefined) return;
-    await actor.update({ [`flags.${AM.ID}.${this.FLAG}`]: { book: true, from: 'bloodied', answer: false, ...this.propose?.(actor, true) } });
+    await actor.update({ [`flags.${AM.ID}.${this.FLAG}`]: { book: true, answer: false, ...this.propose(actor, true) } });
   }
 
   /** Items this module gave the creature as an elite */
@@ -190,10 +197,14 @@ export class Elite {
     if (ids.length) await actor.deleteEmbeddedDocuments('Item', ids);
   }
 
-  /** Elite Recovery and its blow at one go: for each time a monster is given something Foundry builds every token of it anew, a quarter of a second apiece */
+  /** Up to 2.99.17 an elite had a blow made for it, which its three abilities have replaced */
+  static takeBlow(actor) {
+    return this.takeItems(actor, i => ['sweep', 'leap', 'share'].includes(i.flags[AM.ID][this.ITEM]));
+  }
+
   static async #give(actor) {
-    const items = [await this.#recovery(actor), this.blow?.(actor)].filter(Boolean);
-    if (items.length) await actor.createEmbeddedDocuments('Item', items);
+    const recovery = await this.#recovery(actor);
+    if (recovery) await actor.createEmbeddedDocuments('Item', [recovery]);
   }
 
   static async #recovery(actor) {
@@ -271,7 +282,7 @@ export class Elite {
     actor.getRollData = function (...args) {
       const out = data.apply(this, args);
       if (this.type === 'npc' && out && typeof out === 'object') {
-        const n = Elite.times(this) / (Elite.shares?.(this, args[0]) ?? 1);
+        const n = Elite.times(this);
         if (n !== 1) Object.defineProperty(out, Elite.TIMES, { value: n, configurable: true });
       }
       return out;
@@ -290,15 +301,14 @@ export class Elite {
     };
   }
 
-  /** What being elite adds, or sharing the blow takes off, as one more term of the roll: seen in its formula, and in the total whoever reads it */
+  /** What being elite adds, as one more term of the roll: seen in its formula, and in the total whoever reads it */
   static #more(roll) {
     const times = roll.data?.[this.TIMES], total = Number(roll._total);
     if (!(times > 0) || times === 1 || !roll._evaluated || roll.options[this.TIMES]) return;
     const n = Math.floor(total * times) - total;
-    if (!n) return;
+    if (!(n > 0)) return;
     const { OperatorTerm, NumericTerm } = foundry.dice.terms;
-    const flavor = times > 1 ? game.i18n.localize('am.npc.elite') : game.i18n.format('am.elite.shared', { n: Math.round(1 / times) });
-    const terms = [new OperatorTerm({ operator: n > 0 ? '+' : '-' }), new NumericTerm({ number: Math.abs(n), options: { flavor } })];
+    const terms = [new OperatorTerm({ operator: '+' }), new NumericTerm({ number: n, options: { flavor: game.i18n.localize('am.npc.elite') } })];
     for (const term of terms) term._evaluated = true;
     roll.terms.push(...terms);
     roll.options[this.TIMES] = times;

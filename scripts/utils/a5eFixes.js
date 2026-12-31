@@ -29,6 +29,21 @@ export class A5eFixes {
   }
 
   /**
+   * Foundry 14.370: the creature of a new token forgets its first change. A
+   * token placed under its monster's own name is sent with nothing of its own
+   * (`delta: null`). The server then keeps the first change to its creature in
+   * a copy which is written over as soon as that is given an item or an effect.
+   * Everyone sees it right until the world is loaded anew: then the hit points
+   * a5e rolled for it are gone, or it is no elite any more (found 2026-12-30).
+   * An empty difference sent along prevents it. At init.
+   */
+  static ownDelta() {
+    Hooks.on('preCreateToken', (token) => {
+      if (!token.actorLink && token.actorId && !token._source.delta) token.updateSource({ delta: {} });
+    });
+  }
+
+  /**
    * a5e 1.5.4 and 1.5.6: an attack rolled without its window forgets its
    * bonuses - Bless's d4, Bane's, a magic item's, the die of our own Poison.
    * The window puts its own formula together and has them. The one made

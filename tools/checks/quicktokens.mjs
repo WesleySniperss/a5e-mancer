@@ -10,7 +10,10 @@
  *     token, a change to the monster itself;
  *   - bloodied and dead come by themselves, and both sheets show the new figure;
  *   - with the setting off everything is Foundry's again; and when the quick way
- *     comes out wrong, it is put right and not used any more.
+ *     comes out wrong, it is put right and not used any more;
+ *   - what a new token's creature was given first is still on the server after it
+ *     got an effect or an item (A5eFixes.ownDelta), the hit points a5e rolled for
+ *     it too; Foundry 14.370 alone forgets it, and the check says when it stops.
  * It prints how long the page stood still for a wound, with it and without.
  * Everything it makes it deletes.
  *
@@ -168,6 +171,16 @@ try {
   check(off.every(o => o[1] === 1 && o[2] === 1), 'the setting off: built for every wound, as Foundry does', off);
   check(quick[0] < slow[0] && quick[1] < slow[1], `a wound holds the page still ${quick[0] || 'under 50'} ms for the GM and ${quick[1] || 'under 50'} for the player; without this ${slow[0]} and ${slow[1]}`, { quick, slow });
   await ev(`await game.settings.set(q.M, 'quickTokens', true); await q.wait(300); return 1;`);
+
+  /* ── what the server keeps of a new token ── */
+  const kept = await ev(`const s = q.scene(), a = await Actor.create({ name: 'AM quick Same', type: 'npc', prototypeToken: { name: 'AM quick Same', disposition: -1 }, flags: { a5e: { disableRandomizedHP: true } }, system: { attributes: { hp: { value: 20, baseMax: 20 } } } }); await q.wait(700);
+    const stored = async (t) => { const [d] = await CONFIG.DatabaseBackend.get(CONFIG.Scene.documentClass, { query: { _id: s.id }, broadcast: false }), at = d.tokens.get(t.id)?._source.delta, hp = at?.system?.attributes?.hp ?? {}; return [hp.value ?? null, hp.baseMax ?? null, at?.items?.length, at?.effects?.length]; };
+    const go = async (more) => { const [t] = await s.createEmbeddedDocuments('Token', [{ ...(await a.getTokenDocument({ x: 1800, y: 800 })).toObject() }]), out = [t.name === a.name]; await t.actor.update({ 'system.attributes.hp': { value: 25, baseMax: 25 } }); await more(t); await q.wait(250); out.push(await stored(t)); await t.delete(); return out; };
+    const item = (t) => t.actor.createEmbeddedDocuments('Item', [{ name: 'AM thing', type: 'feature' }]), effect = (t) => t.actor.toggleStatusEffect('poisoned', { active: true });
+    const ours = [await go(item), await go(effect), await go(async (t) => { await t.actor.update({ 'system.attributes.hp.value': 5 }); await q.wait(150); })];
+    const own = Hooks.events.preCreateToken, set = own.splice(0); let alone; try { alone = await go(item); } finally { own.push(...set); } await a.delete(); return { ours, alone };`);
+  check(J(kept.ours) === '[[true,[25,25,1,0]],[true,[25,25,0,1]],[true,[5,25,0,1]]]', 'the server keeps the first change to a new token\'s creature when it gets an item or an effect', kept);
+  if (kept.alone[1][0] === 25) console.log('  Foundry keeps it by itself now: A5eFixes.ownDelta is not needed any more');
 
   /* ── a wrong one is put right ── */
   /* on the player's page, where a change only ever comes from the server */

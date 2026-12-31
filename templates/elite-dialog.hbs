@@ -1,43 +1,51 @@
-{{!-- An elite's two choices: whom it goes for and what it strikes with (EliteDialog) --}}
-<div class="am-elite">
+{{!-- An elite's choices: whom it goes for, how it fights, and its three abilities (EliteDialog). A form of Foundry's own make, so that whatever paints Foundry's forms paints it --}}
+<section class="am-elite standard-form scrollable">
   <p class="am-elite-got">{{got}}</p>
 
-  <label class="am-elite-field">
-    <span class="am-elite-label">{{localize 'am.elite.who'}}</span>
-    <select data-elite="who">
-      {{#each who}}<option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>{{/each}}
-    </select>
-  </label>
-  <p class="am-hint">{{whoHint}}</p>
-
-  <label class="am-elite-field">
-    <span class="am-elite-label">{{localize 'am.elite.strike'}}</span>
-    <select data-elite="strike">
-      {{#each groups}}
-        <optgroup label="{{this.label}}">
-          {{#each this.options}}<option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>{{/each}}
-        </optgroup>
-      {{/each}}
-    </select>
-  </label>
-  {{#if figures}}<p class="am-hint">{{figures}}</p>{{/if}}
-
-  {{#if timed}}
-    <label class="am-elite-tick"><input type="checkbox" data-elite="start" {{#if start}}checked{{/if}}> <span>{{localize 'am.elite.from'}}</span></label>
-  {{/if}}
-  <label class="am-elite-tick" data-tooltip="{{localize 'am.elite.answer-hint'}}"><input type="checkbox" data-elite="answer" {{#if answer}}checked{{/if}}> <span>{{localize 'am.elite.answer'}}</span></label>
-
-  <label class="am-elite-tick" data-tooltip="{{localize 'am.elite.look-hint'}}"><input type="checkbox" data-elite="look" {{#if look}}checked{{/if}}> <span>{{localize 'am.elite.look'}}</span></label>
-
-  {{#if rule}}
-    <div class="am-elite-says">
-      <span class="am-elite-label">{{localize 'am.elite.says'}}</span>
-      <p>{{rule}}</p>
+  <div class="form-group">
+    <label for="{{id}}-who">{{localize 'am.elite.who'}}</label>
+    <div class="form-fields">
+      <select id="{{id}}-who" data-elite="who">
+        {{#each who}}<option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>{{/each}}
+      </select>
     </div>
+    <p class="hint shown">{{whoHint}}</p>
+  </div>
+
+  <div class="form-group">
+    <label for="{{id}}-strike">{{localize 'am.elite.strike'}}</label>
+    <div class="form-fields">
+      <select id="{{id}}-strike" data-elite="strike">
+        {{#each ways}}<option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>{{/each}}
+      </select>
+    </div>
+    {{#if wayHint}}<p class="hint shown">{{wayHint}}</p>{{/if}}
+  </div>
+
+  {{#if kinds}}
+    <div class="form-group">
+      <label for="{{id}}-kind">{{localize 'am.elite.kind'}}</label>
+      <div class="form-fields">
+        <select id="{{id}}-kind" data-elite="kind">
+          {{#each kinds}}<option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>{{/each}}
+        </select>
+      </div>
+    </div>
+    <ul class="am-elite-deeds">
+      {{#each deeds}}
+        <li><img src="{{this.img}}" alt=""><div><strong>{{this.name}}</strong><p>{{this.rule}}</p><p class="am-elite-answer">{{this.answer}}</p></div></li>
+      {{/each}}
+    </ul>
   {{/if}}
 
-  <footer class="am-elite-foot">
-    <button type="button" class="am-util" data-action="eliteOrdinary">{{localize 'am.elite.ordinary'}}</button>
-    {{#if rule}}<button type="button" class="am-footer-submit" data-action="eliteTell"><i class="fa-solid fa-comment"></i> {{localize 'am.elite.tell'}}</button>{{/if}}
-  </footer>
-</div>
+  <div class="form-group">
+    <label for="{{id}}-answer">{{localize 'am.elite.answer'}}</label>
+    <div class="form-fields"><input type="checkbox" id="{{id}}-answer" data-elite="answer" {{#if answer}}checked{{/if}}></div>
+    <p class="hint">{{localize 'am.elite.answer-hint'}}</p>
+  </div>
+  <div class="form-group">
+    <label for="{{id}}-look">{{localize 'am.elite.look'}}</label>
+    <div class="form-fields"><input type="checkbox" id="{{id}}-look" data-elite="look" {{#if look}}checked{{/if}}></div>
+    <p class="hint">{{localize 'am.elite.look-hint'}}</p>
+  </div>
+</section>

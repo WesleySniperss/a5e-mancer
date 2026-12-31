@@ -98,6 +98,7 @@ try {
   const playerId = await ev(`(async () => {
     if (game.paused) game.togglePause(false, { broadcast: false });
     document.querySelectorAll('.application.dialog, dialog.application').forEach((el) => el.remove());
+    if (!canvas.scene) { await (game.scenes.active ?? game.scenes.contents[0]).view(); for (let i = 0; i < 100 && !canvas.ready; i++) await new Promise((r) => setTimeout(r, 200)); }
     if (!canvas.scene.active) await canvas.scene.activate();
     /* what a run broken off left: its encounter, still going, is what the next run would have counted in */
     for (const c of game.combats.filter(c => c.combatants.some(x => /^AM rounds/.test(x.name ?? '')))) await c.delete();

@@ -500,8 +500,9 @@ export class ConditionAutomation {
 
   static async #onTurn(combat, previous, current) {
     if (!this.on('autoSaveEffects') || !game.user.isActiveGM) return;
-    const ended = previous?.combatantId ? combat.combatants.get(previous.combatantId) : null;
-    const started = current?.combatantId ? combat.combatants.get(current.combatantId) : null;
+    /* An elite's second turn is no turn to its conditions (EliteTurns) */
+    const real = (at) => { const c = at?.combatantId ? combat.combatants.get(at.combatantId) : null; return c?.flags?.[AM.ID]?.second ? null : c; };
+    const ended = real(previous), started = real(current);
     if (ended && ended !== started) await this.#offerSaves(ended.actor, 'end');
     if (started) await this.#offerSaves(started.actor, 'start');
   }

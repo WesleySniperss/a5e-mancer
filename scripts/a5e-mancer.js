@@ -23,6 +23,7 @@ import { FeatureAutomation } from './utils/featureAutomation.js';
 import { ForeignMarkup } from './utils/foreignMarkup.js';
 import { CardSummary } from './utils/cardSummary.js';
 import { SiteText } from './utils/siteText.js';
+import { CardLook } from './utils/cardLook.js';
 import { ConditionAutomation } from './utils/conditionAutomation.js';
 import { ManeuverSaves } from './utils/maneuverSaves.js';
 import { MagicCast } from './utils/magicCast.js';
@@ -30,8 +31,11 @@ import { FallBack } from './utils/fallBack.js';
 import { EffectKeys } from './utils/effectKeys.js';
 import { PressAttack } from './utils/pressAttack.js';
 import { Elite } from './utils/elite.js';
-import { EliteBlow } from './utils/eliteBlow.js';
+import { EliteTurns } from './utils/eliteTurns.js';
 import { EliteTemper } from './utils/eliteTemper.js';
+import { EliteTies } from './utils/eliteTies.js';
+import { EliteCard } from './utils/eliteCard.js';
+import { EliteActs } from './utils/eliteActs.js';
 import { EliteMap } from './utils/eliteMap.js';
 import { EliteLook } from './utils/eliteLook.js';
 import { EliteDialog } from './app/EliteDialog.js';
@@ -76,6 +80,8 @@ Hooks.on('init', () => {
      world's items are prepared before setup. */
   try { SiteText.install(); } catch (err) { console.error('a5e-mancer | site text:', err); }
 
+  // What we write in the chat, drawn as a5e draws its cards. Before the rest: they put their rows into it - see cardLook.js
+  try { CardLook.install(); } catch (err) { console.error('a5e-mancer | card look:', err); }
   // Conditions run for the table: blinded, concentration, encumbered, saves - see conditionAutomation.js
   try { ConditionAutomation.install(); } catch (err) { console.error('a5e-mancer | condition automation:', err); }
   // Ice's and Psychic's disadvantage on the next save, on the creature the spell struck - see maneuverSaves.js
@@ -86,8 +92,8 @@ Hooks.on('init', () => {
   try { FallBack.install(); } catch (err) { console.error('a5e-mancer | fall back:', err); }
   // Press the Attack: its die against the pressed creature, Exposed, ended by Fall Back - see pressAttack.js
   try { PressAttack.install(); } catch (err) { console.error('a5e-mancer | press the attack:', err); }
-  // The skull at the top of a monster's sheet makes it an elite, figures and all - see elite.js
-  try { Elite.install(); EliteBlow.install(); EliteTemper.install(); EliteMap.install(); EliteLook.install(); EliteDialog.install(); } catch (err) { console.error('a5e-mancer | elite:', err); }
+  // The skull at the top of a monster's sheet makes it an elite: figures (elite.js), a second turn (eliteTurns.js), whom it goes for (eliteTemper.js), three abilities of its kind (eliteActs.js)
+  try { Elite.install(); EliteTurns.install(); EliteTemper.install(); EliteTies.install(); EliteCard.install(); EliteActs.install(); EliteMap.install(); EliteLook.install(); EliteDialog.install(); } catch (err) { console.error('a5e-mancer | elite:', err); }
   // The world's House Rules folder: an actor's item follows its master there - see houseRules.js
   try { HouseRules.install(); } catch (err) { console.error('a5e-mancer | house rules:', err); }
 
@@ -110,6 +116,8 @@ Hooks.on('init', () => {
   try { A5eFixes.resourceFormulas(); } catch (err) { console.error('a5e-mancer | resource formulas:', err); }
   // A chat card whose item is gone - a deleted token's attack - is drawn again - see A5eFixes.goneItemCards
   try { A5eFixes.goneItemCards(); } catch (err) { console.error('a5e-mancer | gone item cards:', err); }
+  // The first change to a new token's creature stays on the server - see A5eFixes.ownDelta
+  try { A5eFixes.ownDelta(); } catch (err) { console.error('a5e-mancer | own delta:', err); }
   // A condition's effect keeps its rules text, not the key of it - see A5eFixes.conditionText
   try { A5eFixes.conditionText(); } catch (err) { console.error('a5e-mancer | condition text:', err); }
   // "dead" put on by a5e, Monk's Combat Details and Combat Booster at once is put on once - see statusOnce.js
