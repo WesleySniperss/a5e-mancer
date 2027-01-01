@@ -2,6 +2,8 @@ import { AM } from '../am.js';
 import { EliteBlow } from './eliteBlow.js';
 import { DEEDS } from './eliteDeeds.js';
 import { EliteField } from './eliteField.js';
+import { Elite } from './elite.js';
+import { EliteItems } from './eliteItems.js';
 import { EliteTies } from './eliteTies.js';
 import { EliteTurns } from './eliteTurns.js';
 import { EliteZone } from './eliteZone.js';
@@ -71,13 +73,13 @@ export class EliteDoing {
   /** Up to a creature, wherever that is */
   async leap(to) {
     const at = !to || this.near({ token: to.uuid }) ? null : this.beside(this.me, to);
-    if (at) await this.move([[this.me, at]]);
+    if (at) await this.move([[this.me, at]], { own: [this.me] });
   }
 
   /** Straight through a creature and on, to the far end */
   async dash(to, feet) {
     const at = to ? EliteField.along(this.me, EliteZone.centre(to), feet) : null;
-    if (at) await this.move([[this.me, at]], { duration: 700 });
+    if (at) await this.move([[this.me, at]], { duration: 700, own: [this.me] });
   }
 
   /** The two of them change places; one that does not fit stands as near as it can */
@@ -89,7 +91,7 @@ export class EliteDoing {
 
   async rise(feet) {
     if (!EliteBlow.flies(this.actor)) return null;
-    await this.move([[this.me, { x: this.me._source.x, y: this.me._source.y, elevation: (Number(this.me._source.elevation) || 0) + feet }]]);
+    await this.move([[this.me, { x: this.me._source.x, y: this.me._source.y, elevation: (Number(this.me._source.elevation) || 0) + feet }]], { own: [this.me] });
     return this.did('up');
   }
 
@@ -112,7 +114,7 @@ export class EliteDoing {
 
   /** What is on the ground after it: half a hit to whoever goes in, when it burns */
   async lay(what, polygon, until) {
-    if (polygon) await EliteTies.lay(this.first, { what, polygon, until, name: EliteTies.say(`${this.state.id}.name`), ...(what === 'fire' ? { type: this.type, n: Math.max(1, Math.floor(this.whole / 2)) } : {}) });
+    if (polygon) await EliteTies.lay(this.first, { what, polygon, until, name: EliteItems.name(this.actor, this.state.id), ...(what === 'fire' ? { type: this.type, n: Math.max(1, Math.floor(this.whole / 2)) } : {}) });
   }
 
   /** The second half of it: an ordinary creature beside its target, with half of what hit points are left */
@@ -128,6 +130,7 @@ export class EliteDoing {
     }, { inplace: false });
     delete data.delta._id;
     const [made] = await this.me.parent.createEmbeddedDocuments('Token', [{ ...data, x: at.x, y: at.y, actorLink: false }]);
+    await Elite.takeItems(made.actor);
     await this.actor.update({ 'system.attributes.hp.value': hp.value - half });
     await this.first.parent.createEmbeddedDocuments('Combatant', [{ tokenId: made.id, sceneId: made.parent.id, actorId: made.actorId, hidden: made.hidden, initiative: this.first.initiative - 0.01 }]);
     return this.did('divided', half);
@@ -236,7 +239,7 @@ export class EliteDoing {
 
   /** A save nobody has rolled, without a dialog and without a message of its own */
   async #save(actor, row) {
-    const ability = this.deed.save, dc = this.state.dc;
+    const { save: ability, dc } = this.state;
     if (['str', 'dex'].includes(ability) && HELPLESS.some(s => actor.statuses.has(s))) return { total: null, passed: false };
     const { rollFormula } = actor.getDefaultSavingThrowData(ability, { rollMode: row.mode ?? 0 });
     const roll = await new Roll(rollFormula, actor.getRollData()).evaluate();
@@ -246,7 +249,7 @@ export class EliteDoing {
   async #deal(row) {
     const actor = this.tokenOf(row)?.actor, { deed } = this;
     if (!actor) return;
-    if (deed.save && !row.save) row.save = await this.#save(actor, row);
+    if (this.state.save && !row.save) row.save = await this.#save(actor, row);
     const words = deed.bare ? [] : [await this.hurt(row)];
     /* Whoever it brought down is not held, thrown or frightened as well */
     if (MagicField.standing(actor)) words.push(await (row.save?.passed ? deed.pass : deed.fail)?.(this, row), await deed.always?.(this, row));

@@ -151,6 +151,31 @@ swap('level block', L(
 /* A monster has no experience of its own: what it is worth */
 swap('experience', '                data-tooltip="Experience">{{xp}} xp</span>', '                data-tooltip="Experience">{{npc.xp}} xp</span>');
 
+/* ── What is an elite's own, under its own heading ────────────────────────── */
+swap('elite maneuvers', L(
+  '          {{/each}}',
+  '        {{/tidy-table}}',
+  '      {{/if}}',
+  '',
+  '      {{#unless hasFavorites}}'
+), L(
+  '          {{/each}}',
+  '        {{/tidy-table}}',
+  '      {{/if}}',
+  '',
+  '      {{#if elites.length}}',
+  '        {{~#> tidy-table key="elite" label=eliteHeading count=elites.length',
+  '                        c1=true col1="Save" c2=true col2="Damage"}}',
+  '          {{#each elites}}',
+  '            {{~> tidy-row starred=true subtitle=this.activationLabel',
+  '                         c1=true cell1=this.save c2=true cell2=this.dmgFull}}',
+  '          {{/each}}',
+  '        {{/tidy-table}}',
+  '      {{/if}}',
+  '',
+  '      {{#unless hasFavorites}}'
+));
+
 /* ── The tab strip is the character sheet’s, unchanged ───────────────────
    It was not, for two releases: Favorites and Actions were dropped and a
    Statblock tab took the first place, because a sample of a5e’s monsters had

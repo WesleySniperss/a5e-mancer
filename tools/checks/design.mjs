@@ -1,6 +1,6 @@
 /* Can everything be read and pressed? The builder, the level-up window, the
- * three pickers, the elite's window and the chat cards, in real Foundry, look
- * after look.
+ * three pickers, an elite's sheet, settings and cards and the other chat cards,
+ * in real Foundry, look after look.
  *
  * Asked for with the Material look (2026-12-27: "check once more for bugs ...
  * and readability"). Walks every step and mode and asks of each:
@@ -9,9 +9,10 @@
  *   - no text cut by its box, nothing past the edge of the window;
  *   - a press in the middle of a button lands on that button;
  *   - no text under 11px.
- * Of the elite also: its window has the fonts, colours and sizes of Foundry's own
- * form, and our messages those of a5e's card (2026-12-30: "the interface, please,
- * make it match the general interface").
+ * Of the elite also: its settings have the fonts, colours and sizes of Foundry's own
+ * form, our messages those of a5e's card, and the heading over its maneuvers that of
+ * a5e's own headings (2026-12-30: "the interface, please, make it match the general
+ * interface").
  *
  * A look is a set of modules and an interface scheme: the user's own (the
  * Carolingian theme, with Your Flavor on the cards), each of those alone, and
@@ -117,10 +118,14 @@ const TOOLS = `(() => {
   const audit = (root, where) => {
     const found = {}; const add = (kind, e, about) => { const k = kind + ' | ' + nameOf(e) + ' in ' + nameOf(e.parentElement ?? e); (found[k] ??= { n: 0, about, where }).n++; };
     const box = root.getBoundingClientRect();
+    for (const e of root.querySelectorAll('.standard-form select')) {
+      const cs = getComputedStyle(e); cx.font = [cs.fontStyle, cs.fontWeight, cs.fontSize, cs.fontFamily].join(' '); const room = e.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - (cs.appearance === 'none' ? 0 : 18);
+      for (const o of e.options) { const w = cx.measureText(o.text).width; if (w > room) add('cut', e, Math.round(w) + ' of ' + Math.round(room) + 'px "' + o.text + '"'); }
+    }
     for (const e of root.querySelectorAll('*')) {
       if (!e.getClientRects().length) continue;
       const cs = getComputedStyle(e); if (cs.visibility === 'hidden') continue;
-      if (e.matches('.message-timestamp')) continue;   // Foundry's own, on every card
+      if (e.matches('.message-timestamp, .track-icon, .action-button--activation-cost')) continue;   // Foundry's own, on every card; a5e's own, on every row of its sheet
       const own = [...e.childNodes].filter(n => n.nodeType === 3 && n.data.trim());
       const icon = !own.length && e.tagName === 'I' && /\\bfa-/.test(e.className);
       if (!own.length && !icon) continue;
@@ -129,6 +134,7 @@ const TOOLS = `(() => {
       const size = parseFloat(cs.fontSize), large = size >= 24 || (size >= 18.6 && +cs.fontWeight >= 700);
       const r = ratio(over(rgb(cs.color), bg, fade), bg), need = off(e) ? 2 : icon || large ? 3 : 4.5;
       const words = own.map(n => n.data.trim()).join(' ').slice(0, 36);
+      if (e.tagName === 'OPTION') continue;
       if (r < need - .05 && !picture) add('pale', e, r.toFixed(1) + ':1 ' + cs.color + ' on ' + bg.slice(0, 3).map(Math.round).join(',') + ' "' + words + '"');
       if (!own.length) continue;
       if (size < 10.9) add('small', e, size.toFixed(1) + 'px "' + words + '"');
@@ -152,6 +158,7 @@ const TOOLS = `(() => {
     for (const e of root.querySelectorAll('button, input, select, textarea, a[data-action], [data-action].am-card, .am-card, .am-maneuver-card, .am-spell-card')) {
       if (!e.getClientRects().length || e.type === 'hidden') continue;
       const cs = getComputedStyle(e); if (cs.visibility === 'hidden' || cs.pointerEvents === 'none' || +cs.opacity < .05) continue;
+      let folded = false; for (let p = e.parentElement; p && p !== root && !folded; p = p.parentElement) folded = p.getBoundingClientRect().height < 2 && getComputedStyle(p).overflowY !== 'visible'; if (folded) continue;   // a row's details, not opened
       for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (p.scrollHeight > p.clientHeight + 1 && !scrollers.has(p)) scrollers.set(p, p.scrollTop);
       e.scrollIntoView({ block: 'center', inline: 'nearest' });
       const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
@@ -185,6 +192,18 @@ const TOOLS = `(() => {
       const a = getComputedStyle(ours), c = getComputedStyle(theirs), off = props.split(' ').filter(p => a[p] !== c[p]);
       if (off.length) say(off.map(p => p + ' ' + a[p].slice(0, 60) + ' and theirs ' + c[p].slice(0, 60)).join('; '), off.length);
     }
+  };
+  /* A heading the styles draw over a row: read against its own ground, and in the type of the headings beside it, its picture too */
+  D.drawn = (row, theirs, where) => {
+    D.places++; const a = row && getComputedStyle(row, '::before'), c = theirs && getComputedStyle(theirs), say = (kind, about) => { D.all[kind + ' | ' + where] = { n: 1, about, at: [where] }; };
+    if (!a || !c || ['none', 'normal'].includes(a.content)) { say('missing', 'no heading drawn'); return; }
+    const ground = over(rgb(a.backgroundColor), [20, 18, 24, 1]), r = ratio(over(rgb(a.color), ground), ground), first = (s) => s.fontFamily.split(',')[0].replaceAll('"', '');
+    if (r < 4.45) say('pale', r.toFixed(1) + ':1 ' + a.color + ' on ' + a.backgroundColor);
+    const off = ['fontSize', 'fontWeight', 'color'].filter(p => a[p] !== c[p]).map(p => p + ' ' + a[p] + ' and theirs ' + c[p]).concat(first(a) === first(c) ? [] : ['font ' + first(a) + ' and theirs ' + first(c)]);
+    const pic = getComputedStyle(row, '::after'), icon = theirs.closest('.a5e-section-header')?.querySelector('i, .a5e-section-header__icon'), t = icon && getComputedStyle(icon, '::before');
+    if (['none', 'normal'].includes(pic.content)) off.push('no picture before it');
+    else if (t) off.push(...['fontSize', 'fontWeight'].filter(p => pic[p] !== t[p]).map(p => 'its picture ' + p + ' ' + pic[p] + ' and theirs ' + t[p]));
+    if (off.length) say('foreign', off.join('; '));
   };
   D.take = () => { const l = Object.entries(D.all).map(([k, v]) => [k, v.n, v.about, (v.at ?? []).slice(0, 3).join('; ')]); const n = D.places; D.all = {}; D.places = 0; return { n, l }; };
   return 1;
@@ -239,7 +258,7 @@ const PARTS = {
     await run(WHO);
   /* ── the pickers ── */
   for (const [k, a] of [['Maneuver', 'fighter'], ['Maneuver', 'caster'], ['Spell', 'caster'], ['Feat', 'fighter']]) {
-    await run(`await D.quiet(); const m = await import('/modules/a5e-mancer/scripts/app/${k}Dialog.js'); const C = m.${k}Dialog; const d = D.p = new C(D.${a}); await d.render({ force: true }); await D.until(() => d.element?.querySelector('.am-card, .am-maneuver-card, .am-spell-card')); await wait(900); return 1;`);
+    await run(`await D.quiet(); const m = await import('/modules/a5e-mancer/scripts/app/${k}Dialog.js'); const C = m.${k}Dialog; const d = D.p = new C(D.${a}${k === 'Maneuver' && a === 'caster' ? ', { manage: true }' : ''}); await d.render({ force: true }); await D.until(() => d.element?.querySelector('.am-card, .am-maneuver-card, .am-spell-card')); await wait(900); return 1;`);
     await run(`await D.look(D.p.element, ${Q(`${k} picker of a ${a}`)}); const c = [...D.p.element.querySelectorAll('.am-card, .am-maneuver-card, .am-spell-card')].filter(x => !x.matches('.am-already-known')); c[1]?.click(); await wait(700); await D.look(D.p.element, ${Q(`${k} picker, one chosen`)}); return c.length;`);
     await shot(`${look}-${k}-${a}`);
     await run(`D.p.setPosition({ width: 640, height: 480 }); await wait(400); await D.look(D.p.element, ${Q(`${k} picker, a small window`)}); return 1;`);
@@ -248,30 +267,36 @@ const PARTS = {
   await report(look, 'the pickers');
   },
   async elite(look, { run, shot, report }) {
-  /* ── a monster made elite: the window of its choices, the skull on our sheet, what the players are told ── */
+  /* ── a monster made elite: what is on its sheet, ours and a5e's; its settings; its cards ── */
   await run(`await D.quiet(); const M = 'a5e-mancer', clear = async () => { for (const a of game.actors.filter(a => /^AM look /.test(a.name))) await a.delete(); }; await clear();
-    const pack = game.packs.get('a5e.a5e-monsters'), make = async (n) => { const d = game.actors.fromCompendium((await pack.getDocuments({ name: n }))[0]); d.name = 'AM look ' + n; foundry.utils.setProperty(d, 'flags.core.sheetClass', 'a5e.A5eNPCSheet'); return Actor.create(d); };
-    const { EliteTemper } = await import('/modules/a5e-mancer/scripts/utils/eliteTemper.js');
+    const pack = game.packs.get('a5e.a5e-monsters'), make = async (n, sheet) => { const d = game.actors.fromCompendium((await pack.getDocuments({ name: n }))[0]); d.name = 'AM look ' + n; foundry.utils.setProperty(d, 'flags.core.sheetClass', Object.keys(CONFIG.Actor.sheetClasses.npc).find(k => /A5eNPCSheet/.test(k) === sheet)); return Actor.create(d); };
+    const { EliteDialog } = await import('/modules/a5e-mancer/scripts/app/EliteDialog.js');
     const win = () => foundry.applications.instances.get('a5e-mancer-elite'), root = (s) => s.element instanceof HTMLElement ? s.element : s.element?.[0];
-    D.e = { clear, EliteTemper, win, root, M, ogre: await make('Ogre'), snow: await make('Abominable Snowman'), said: [], choose: async (a, c) => { await a.update({ ['flags.' + M + '.elite']: c }); await wait(500); } };
+    D.e = { clear, EliteDialog, win, root, M, ogre: await make('Ogre', true), snow: await make('Abominable Snowman', false), choose: async (a, c) => { await a.update({ ['flags.' + M + '.elite']: c }); await wait(500); } };
     const o = D.e.ogre; await o.sheet.render(true); await D.until(() => root(o.sheet)?.querySelector('.am-skull')); await wait(500); await D.look(root(o.sheet).querySelector('.level-container'), 'an ordinary monster, our sheet');
-    root(o.sheet).querySelector('.am-skull').click(); await D.until(() => win()?.rendered && win().element.querySelector('.am-elite-deeds')); await wait(700); return 1;`);
+    root(o.sheet).querySelector('.am-skull').click(); await D.until(() => root(o.sheet).querySelector('[data-tidy-section-key="elite"] .tidy-table-row')); await wait(700);
+    await D.look(root(o.sheet).querySelector('.level-container'), 'an elite, our sheet'); await D.look(root(o.sheet).querySelector('[data-tidy-section-key="elite"]'), 'what is its own, our sheet'); return 1;`);
+  await shot(`${look}-elite-ours`);
+  await run(`const e = D.e, o = e.ogre, s = e.root(o.sheet); s.querySelector('nav [data-tab="martial"]').click(); await wait(400); await D.look(s.querySelector('.tab.martial'), 'its page of maneuvers, our sheet'); await o.sheet.close(); await wait(400);
+    /* One of the book, on a5e's own sheet: it is given its maneuvers as that is opened */
+    const rows = () => [...e.root(e.snow.sheet)?.querySelectorAll('.a5e-item:has(> .a5e-item__roll-button > .a5e-item__image[src*="?elite"])') ?? []], title = (h) => [...h.querySelectorAll('*')].find(x => [...x.childNodes].some(n => n.nodeType === 3 && n.data.trim()));
+    await e.snow.sheet.render(true); await D.until(() => rows().length >= 4); await wait(900); const list = rows()[0].closest('.category-container');
+    await D.look(list, "what is its own, a5e's sheet"); D.drawn(rows()[0], title(list.querySelector('.a5e-section-header')), "the heading over it, a5e's sheet"); rows()[0].scrollIntoView({ block: 'center' }); await wait(200); return 1;`);
+  await shot(`${look}-elite-a5e`);
+  await run(`const e = D.e, s = e.root(e.snow.sheet); [...s.querySelectorAll('.a5e-nav-item')].find(b => /^maneuvers$/i.test(b.dataset.tooltip ?? ''))?.click(); await D.until(() => s.querySelectorAll('.a5e-item__image[src$="?elite-maneuver"]').length === 3); await wait(500);
+    await D.look(s.querySelector('.a5e-item__image[src$="?elite-maneuver"]').closest('.category-container'), "its page of maneuvers, a5e's sheet"); await e.snow.sheet.close(); await wait(400); await e.EliteDialog.show(e.ogre); await wait(600); return 1;`);
   /* beside a form of Foundry's own */
   await run(`const w = D.e.win().element, sheet = new foundry.applications.sheets.PrototypeTokenConfig({ prototype: D.e.ogre.prototypeToken }); await sheet.render({ force: true }); await D.until(() => sheet.element?.querySelector('.form-footer button, footer button')); await wait(500);
     const f = sheet.element, tab = f.querySelector('.tab.active') ?? f, type = 'fontFamily fontSize fontWeight', field = type + ' color backgroundColor borderRadius borderTopColor height';
     D.same('the window', [['the ground', w.querySelector('.window-content'), f.querySelector('.window-content'), 'backgroundColor color fontFamily fontSize'], ['the head', w.querySelector('.window-header'), f.querySelector('.window-header'), 'backgroundColor color height'],
       ['a label', w.querySelector('.form-group > label'), tab.querySelector('.form-group > label'), type + ' color'], ['a field', w.querySelector('select'), tab.querySelector('select'), field],
-      ['a tick', w.querySelector('input[type="checkbox"]:not(:checked)'), tab.querySelector('input[type="checkbox"]:not(:checked)'), 'width height color'], ['a button', w.querySelector('.form-footer button'), f.querySelector('.form-footer button, footer button'), field]]);
+      ['a tick', w.querySelector('input[type="checkbox"]:not(:checked)'), tab.querySelector('input[type="checkbox"]:not(:checked)'), 'width height color']]);
     await sheet.close({ animate: false }); return 1;`);
-  await run(`await D.look(D.e.win().element, 'the ogre just made elite'); const s = D.e.root(D.e.ogre.sheet); await D.look(s.querySelector('.level-container'), 'an elite, our sheet'); return 1;`);
+  await run(`const e = D.e; await D.look(e.win().element, 'the settings of an elite'); await e.choose(e.ogre, { who: 'alone', strike: 'half', answer: true }); await D.look(e.win().element, 'its settings, more damage, legendary'); return 1;`);
   await shot(`${look}-elite`);
-  await run(`const e = D.e; await e.choose(e.ogre, { who: 'alone', strike: 'half', answer: true }); await D.look(e.win().element, 'more damage, legendary');
-    ui.sidebar?.expand?.(); ui.sidebar?.changeTab?.('chat', 'primary'); e.said.push(await e.EliteTemper.tell(e.ogre)); await wait(700); const card = await e.said[0].renderHTML(); (document.querySelector('.chat-scroll > .chat-log') ?? document.querySelector('.chat-log')).append(card); await D.look(card, 'the rule in chat'); card.remove();
-    await e.win().close(); await e.ogre.sheet.close(); return 1;`);
-  await run(`const e = D.e; document.dispatchEvent(new Event('x')); const { EliteDialog } = await import('/modules/a5e-mancer/scripts/app/EliteDialog.js'); await EliteDialog.show(e.snow); await wait(700); await D.look(e.win().element, 'an elite of the book'); return 1;`);
-  await shot(`${look}-elite-book`);
+  await run(`const e = D.e; await e.win().close(); await e.EliteDialog.show(e.snow); await wait(700); await D.look(e.win().element, 'the settings of an elite of the book'); await e.win().close(); return 1;`);
   /* a fight of it: what it gets ready with the GM's part, its second turn, an ability on the card before and after, a hero held */
-  await run(`const e = D.e, M = e.M, S = 100; await e.win().close(); const n0 = game.messages.size, hero = (n) => Actor.create({ name: 'AM look ' + n, type: 'character', prototypeToken: { actorLink: true, disposition: 1, name: n }, system: { attributes: { hp: { value: 90, baseMax: 90 } } } });
+  await run(`const e = D.e, M = e.M, S = 100; const n0 = game.messages.size, hero = (n) => Actor.create({ name: 'AM look ' + n, type: 'character', prototypeToken: { actorLink: true, disposition: 1, name: n }, system: { attributes: { hp: { value: 90, baseMax: 90 } } } });
     const a = await hero('Thorn'), b = await hero('Mira'); e.stage = await Scene.create({ name: 'AM look stage', width: 2000, height: 1500, padding: 0, grid: { size: S, type: 1, distance: 5, units: 'ft' }, tokenVision: false }); // no canvas here: the cards need only the tokens
     const tokens = await e.stage.createEmbeddedDocuments('Token', await Promise.all([[e.ogre, 5, 5], [a, 9, 5], [b, 9, 6]].map(async ([x, i, j]) => (await x.getTokenDocument({ x: i * S, y: j * S, ...(x === e.ogre ? { actorLink: false, name: 'Ogre' } : {}) })).toObject())));
     tokens.sort((x, y) => ['Ogre', 'Thorn', 'Mira'].indexOf(x.name) - ['Ogre', 'Thorn', 'Mira'].indexOf(y.name)); // they come back in any order
@@ -279,7 +304,7 @@ const PARTS = {
     const { EliteCard } = await import('/modules/a5e-mancer/scripts/utils/eliteCard.js'), { EliteTurns } = await import('/modules/a5e-mancer/scripts/utils/eliteTurns.js'), first = e.combat.combatants.find(c => c.token === tokens[0]);
     /* Not nextTurn(): Monk's Combat Details looks for the token on a map there */
     const next = () => { const c = e.combat, turn = (c.turn + 1) % c.turns.length; return c.update({ turn, round: c.round + (turn ? 0 : 1) }); };
-    await tokens[0].actor.update({ ['flags.' + M + '.elite']: { kind: 'giant', who: 'last', strike: 'acts', answer: false }, 'system.details.elite': true }); await e.win()?.close(); await D.until(() => EliteTurns.secondOf(first)); await first.update({ ['flags.' + M + '.act']: { id: 'quake', used: [], spot: null, done: false } });
+    await tokens[0].actor.update({ ['flags.' + M + '.elite']: { kind: 'giant', who: 'last', strike: 'acts', answer: false }, 'system.details.elite': true }); await D.until(() => EliteTurns.secondOf(first)); await first.update({ ['flags.' + M + '.act']: { id: 'quake', used: [], spot: null, done: false } });
     ui.sidebar?.expand?.(); ui.sidebar?.changeTab?.('chat', 'primary'); const card = async (m) => { const at = await D.until(() => document.querySelector('#chat [data-message-id="' + m.id + '"]'), 6000); if (!at) throw new Error('no card of ' + JSON.stringify(m.flags[M]).slice(0, 60) + ' in the log: ' + [...document.querySelectorAll('[data-message-id="' + m.id + '"]')].map(x => x.parentElement?.className).join() + ' | ' + [...document.querySelectorAll('.chat-log')].map(x => x.className + ' ' + x.childElementCount + ' ' + !!x.offsetParent + ' in #' + x.closest('[id]')?.id).join('; ') + ' | tab ' + ui.sidebar?.tabGroups?.primary + ' ' + ui.sidebar?.expanded); return at; }, last = (k) => game.messages.contents.findLast(m => m.flags?.[M]?.[k]); await wait(500);
     /* a card of a5e's own to lay ours beside: its greatclub's */
     const club = tokens[0].actor.items.getName('Greatclub'), seen = new Set(game.messages.keys()); await club.activate([...club.actions.keys()][0], { skipRollDialog: true }); const theirs = await D.until(() => game.messages.contents.find(x => !seen.has(x.id) && x.type === 'item')); await wait(900);
@@ -299,7 +324,7 @@ const PARTS = {
     const gaze = await EliteCard.play(first, 'gaze'); await wait(500); await D.look(await card(gaze), 'an ability with answers'); for (let i = 0; i < 3 && !last('tieNote'); i++) { await next(); await wait(600); } if (last('tieNote')) await D.look(await card(last('tieNote')), 'a hero held, at the start of their turn');
     e.cards = game.messages.contents.slice(n0).map(x => x.id); return [!!last('eliteReady'), !!last('tieNote')];`);
   await shot(`${look}-elite-cards`);
-  await run(`const e = D.e; await e.combat.delete(); await wait(500); const old = [...new Set([...e.cards, ...e.said.map(m => m?.id)])].filter(i => game.messages.has(i)); if (old.length) await ChatMessage.deleteDocuments(old); await e.stage.delete(); await e.clear(); return 1;`);
+  await run(`const e = D.e; await e.combat.delete(); await wait(500); const old = e.cards.filter(i => game.messages.has(i)); if (old.length) await ChatMessage.deleteDocuments(old); await e.stage.delete(); await e.clear(); return 1;`);
   await report(look, 'the elite');
   },
   async cards(look, { run, shot, report }) {

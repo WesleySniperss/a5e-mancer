@@ -2837,3 +2837,14 @@
 .tidy5e-sheet.application.a5e-mancer-npc-sheet .am-skull:hover { color: #fff; background: rgba(0, 0, 0, 0.6); }
 .tidy5e-sheet.application.a5e-mancer-npc-sheet .am-skull:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .tidy5e-sheet.application.a5e-mancer-npc-sheet .am-skull.am-skull-on { border-color: #ff6b5e; background: #8c1d18; color: #fff; }
+
+/* What is the elite's own, in the skull's red: the heading and the side of each row (utils/eliteItems.js). Not the table of actions folded away in each */
+.tidy5e-sheet.application.a5e-mancer-npc-sheet .tidy-table:is([data-tidy-section-key="elite"], .tab.martial :not(.inline-activities-table)):has(.item-image[src*="?elite"]) > .tidy-table-header-row {
+  background: #8c1d18;
+  & .table-header-count { color: rgb(255 255 255 / 78%); }
+  & h3::before { content: "\f54c"; margin-inline-end: 0.4rem; font: 900 0.85em / 1 "Font Awesome 7 Pro", "Font Awesome 6 Pro"; }
+}
+.tidy5e-sheet.application.a5e-mancer-npc-sheet .tidy-table-row:not(.activity):has(> .tidy-table-row-use-button > .item-image[src*="?elite"]) {
+  background: linear-gradient(90deg, rgb(140 29 24 / 35%), transparent 60%);
+  box-shadow: inset 3px 0 #c0392b;
+}

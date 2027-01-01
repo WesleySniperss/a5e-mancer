@@ -12,6 +12,7 @@ import { LevelDownService } from '../utils/levelDownService.js';
 import { LevelHistory } from '../utils/levelHistory.js';
 import { PackFilter } from '../utils/packFilter.js';
 import { SiteText } from '../utils/siteText.js';
+import { FreshPools } from '../utils/freshPools.js';
 import { MAGIC_MANEUVERS } from '../data/magicManeuvers.js';
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
@@ -2863,6 +2864,7 @@ export class LevelUpDialog extends HandlebarsApplicationMixin(ApplicationV2) {
        knows which maneuvers, spells and feat came with which level. */
     const itemsBefore = new Set(dialog.actor.items.map(i => i.id));
     const totalBefore = LevelUpService.getTotalLevel(dialog.actor);
+    const poolsBefore = FreshPools.of(dialog.actor);
 
     /* ── Multiclass submit ── */
     if (dialog._mode === 'multiclass') {
@@ -2906,6 +2908,7 @@ export class LevelUpDialog extends HandlebarsApplicationMixin(ApplicationV2) {
         await LevelDownService.recordLevelUp(dialog.actor, itemsBefore,
           { classId: added.id, classLevel: 1, charLevel: totalBefore + 1 });
       }
+      await FreshPools.fill(dialog.actor, poolsBefore);
       await LevelUpDialog.#continueQueue(dialog.actor);
       return;
     }
@@ -2968,6 +2971,7 @@ export class LevelUpDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     await LevelUpDialog.#featureSpells(dialog);
     await LevelDownService.recordLevelUp(dialog.actor, itemsBefore,
       { classId: cls.id, classLevel: cls.level + 1, charLevel: totalBefore + 1 });
+    await FreshPools.fill(dialog.actor, poolsBefore);
     await LevelUpDialog.#continueQueue(dialog.actor);
   }
 

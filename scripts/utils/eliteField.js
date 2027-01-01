@@ -214,9 +214,10 @@ export class EliteField {
   /**
    * Tokens carried to other places, all at once and seen by everybody on the
    * way. Marked as forced: it is no movement of their own to an elite's memory
-   * (EliteTemper), to Stay (MagicEffects) or to slippery ground.
+   * (EliteTemper), to Stay (MagicEffects) or to slippery ground. `own` are those
+   * that go by themselves, as an elite that leaps or runs does: to Stay they move.
    */
-  static async move(moves, { duration = 450 } = {}) {
+  static async move(moves, { duration = 450, own = [] } = {}) {
     const list = moves.filter(([token, at]) => token && at && (at.x !== token._source.x || at.y !== token._source.y || (at.elevation !== undefined && at.elevation !== token._source.elevation)));
     if (!list.length) return;
     const scene = list[0][0].parent, movement = {};
@@ -226,6 +227,6 @@ export class EliteField {
         autoRotate: false, showRuler: false, constrainOptions: { ignoreWalls: true, ignoreCost: true }
       };
     }
-    await scene.updateEmbeddedDocuments('Token', list.map(([token]) => ({ _id: token.id })), { a5eMancer: { forced: true }, animation: { duration }, movement });
+    await scene.updateEmbeddedDocuments('Token', list.map(([token]) => ({ _id: token.id })), { a5eMancer: { forced: true, own: own.map(t => t.id) }, animation: { duration }, movement });
   }
 }

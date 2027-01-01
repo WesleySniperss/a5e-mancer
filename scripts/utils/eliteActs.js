@@ -1,11 +1,11 @@
 import { AM } from '../am.js';
-import { deedPicture } from '../data/eliteKinds.js';
 import { CardLook } from './cardLook.js';
 import { ConditionAutomation } from './conditionAutomation.js';
 import { Elite } from './elite.js';
 import { EliteCard } from './eliteCard.js';
 import { DEEDS } from './eliteDeeds.js';
 import { EliteField } from './eliteField.js';
+import { EliteItems } from './eliteItems.js';
 import { EliteTemper } from './eliteTemper.js';
 import { EliteTies } from './eliteTies.js';
 import { EliteTurns } from './eliteTurns.js';
@@ -14,17 +14,24 @@ import { FallBack } from './fallBack.js';
 import { MagicField } from './magicField.js';
 
 /**
- * Which of its three abilities an elite does next, and when.
+ * When an elite's abilities are used, and which of them comes next.
  *
- * One is chosen when the fight starts and again at the end of each second turn:
- * by lot among those that would do something here and have not been done yet,
- * and when all three have been, from the beginning. The table is told at once,
- * so everyone has a turn to answer it; the order of turns and the map say it too.
- * On the second turn the GM gets it one press away, and the other two beside it.
- * The GM may put another in its place at any time before that.
+ * They are used where every attack is: on its sheet, the hotbar, a HUD. In a fight
+ * that is the whole of it, whom it catches and what becomes of them (EliteCard);
+ * outside of one a5e makes its own card of the same item.
  *
- * Kept on the first combatant, flag `act`: { id, used, spot, done }. `spot` is a
- * place marked beforehand (Eruption). The active GM's client does all of it.
+ * One is got ready beforehand: when the fight starts, and again at the end of each
+ * second turn, or at the beginning of a legendary creature's own, once the last has
+ * been used. By lot among those that would do something here and have not been done
+ * yet, and when all have been, from the beginning. The table is told at once, so
+ * everyone has a turn to answer it; the order of turns and the map say it too. On the
+ * second turn the GM gets it one press away, and the others beside it. The GM may put
+ * another in its place at any time before that.
+ *
+ * Kept on the first combatant, flag `act`: { id, used, spot, done, at }. `spot` is a
+ * place marked beforehand (Eruption); `at` is whose turn it was when one without a
+ * second turn used an ability: when that turn comes again, what it has left is over.
+ * The active GM's client does all of it.
  */
 export class EliteActs {
 
@@ -34,28 +41,28 @@ export class EliteActs {
 
   static install() {
     EliteTurns.called = (first) => {
-      const id = first.flags?.[AM.ID]?.[this.FLAG]?.id;
-      return id && EliteTemper.deeds(first.actor).includes(id) ? EliteTies.say(`${id}.name`) : null;
+      const { id } = this.#act(first);
+      return id && EliteTemper.deeds(first.actor).includes(id) ? EliteItems.name(first.actor, id) : null;
     };
-    EliteTurns.onNew = async (first) => {
-      await Elite.takeBlow(first.actor);
-      if (this.#acts(first) && !EliteTurns.called(first)) await this.#choose(first);
+    EliteTurns.onElite = async (first) => {
+      /* Its skull has just been pressed: what it is given is still on its way to its sheet */
+      for (const actor of new Set([first.actor, first.token?.baseActor])) if (actor) await FallBack.inTurn(actor, () => null);
+      await EliteItems.ensure(first.actor);
+      if (!EliteTurns.called(first)) await this.#choose(first);
     };
     EliteCard.onPlayed = (first, id) => this.#played(first, id);
     const gm = (what, act) => (...args) => {
       if (game.user.isActiveGM) Promise.resolve(act(...args)).catch(err => AM.log(1, `Elite, ${what}:`, err));
     };
-    Hooks.on('updateCombat', gm('its second turn', (combat, changes, options) => {
+    Hooks.on('updateCombat', gm('its turn', (combat, changes, options) => {
       if ('turn' in changes || 'round' in changes) return this.#turned(combat, options?.direction === -1);
     }));
     Hooks.on('deleteCombat', gm('the end of the fight', () => this.#sweep()));
-    /* Another kind, another way to fight */
-    Hooks.on('updateActor', gm('its choices', async (actor, changes) => {
-      if (changes.flags?.[AM.ID]?.[Elite.FLAG] === undefined) return;
-      for (const combat of game.combats ?? []) if (combat.started) for (const first of combat.getCombatantsByActor(actor)) {
-        if (this.#acts(first) && EliteTurns.secondOf(first) && !EliteTurns.called(first)) { await this.#choose(first); await EliteTurns.keep(combat); }
-      }
-    }));
+    /* Deleted from its sheet, renamed there, another put in its place: the one it has got ready may be gone (onElite), and the order of turns says its name */
+    for (const hook of ['createItem', 'updateItem', 'deleteItem']) Hooks.on(hook, (item) => {
+      if (!item.flags?.[AM.ID]?.deed || !Elite.of(item.actor)) return;
+      for (const combat of game.combats ?? []) if (combat.started && this.#firsts(combat, item.actor).length) EliteTurns.keep(combat);
+    });
     /* What was said before is over: no buttons there any more; and the order of turns says the new one, whichever GM has chosen it */
     Hooks.on('updateCombatant', (c, changes) => {
       if (changes.flags?.[AM.ID]?.[this.FLAG] === undefined) return;
@@ -67,36 +74,80 @@ export class EliteActs {
       try { this.#draw(message, html); } catch (err) { AM.log(1, 'Elite: its choices were not drawn:', err); }
     });
     document.addEventListener('click', (event) => this.#onClick(event), true);
+    this.#wrapActivate();
   }
 
   static #say(key, data) { return EliteTies.say(`act.${key}`, data); }
 
-  static #acts(first) {
-    return !EliteTurns.isSecond(first) && EliteTurns.way(first?.actor) === 'acts';
+  static #act(first) { return first?.flags?.[AM.ID]?.[this.FLAG] ?? {}; }
+
+  /** Its own places in the order of turns; of a monster in the sidebar, those of all its tokens */
+  static #firsts(combat, actor) {
+    return combat.combatants.filter(c => !EliteTurns.isSecond(c) && c.token && c.actor && (c.actor.uuid === actor.uuid || (!actor.isToken && c.actorId === actor.id)));
+  }
+
+  /* ── used from the sheet ─────────────────────────────────── */
+
+  static #busy = new Set();
+
+  static #wrapActivate() {
+    const proto = CONFIG.Item?.documentClass?.prototype, own = proto?.activate;
+    if (typeof own !== 'function' || own.amElite) {
+      if (!own) AM.log(1, 'Elite: a5e uses its items in another way now, the abilities on the sheet are ordinary ones');
+      return;
+    }
+    proto.activate = function (...args) {
+      const first = game.user.isGM && this.flags?.[AM.ID]?.deed ? EliteActs.#placeOf(this.actor) : null;
+      return first ? EliteActs.#use(first, this.flags[AM.ID].deed) : own.apply(this, args);
+    };
+    proto.activate.amElite = true;
+  }
+
+  /** Where this creature stands in a running fight, when there is no doubt which of its tokens is meant: the one alone, the one whose turn it is, the one controlled */
+  static #placeOf(actor) {
+    if (!Elite.of(actor)) return null;
+    const all = [...(game.combats ?? [])].filter(c => c.started).flatMap(c => this.#firsts(c, actor)).filter(c => EliteTemper.read(c));
+    if (all.length < 2) return all[0] ?? null;
+    const turn = all.filter(c => [c.parent.combatant, EliteTurns.firstOf(c.parent.combatant)].includes(c)), held = all.filter(c => c.token.object?.controlled);
+    return turn[0] ?? (held.length === 1 ? held[0] : null);
+  }
+
+  /** A second press while the first is still at work is none */
+  static async #use(first, id) {
+    if (this.#busy.has(first) || !DEEDS[id]) return null;
+    this.#busy.add(first);
+    try { return await EliteCard.play(first, id); } catch (err) {
+      AM.log(1, 'Elite: an ability:', err);
+      ui.notifications.error(`${AM.NAME}: ${err?.message ?? err}`);
+      return null;
+    } finally { this.#busy.delete(first); }
   }
 
   /* ── chosen, and told ────────────────────────────────────── */
 
-  static async #choose(first, id = null) {
-    const e = EliteTemper.read(first);
-    if (!e) return;
-    const field = new EliteField(e), deeds = EliteTemper.deeds(e.actor), was = first.flags?.[AM.ID]?.[this.FLAG] ?? {};
-    let used = (was.used ?? []).filter(d => deeds.includes(d));
-    if (!id) {
-      const can = deeds.filter(d => DEEDS[d].fits?.(field) ?? true);
-      let pool = can.filter(d => !used.includes(d));
-      if (!pool.length) { used = []; pool = can.filter(d => d !== was.id); }
-      if (!pool.length) pool = can.length ? can : deeds;
-      id = pool[Math.floor(Math.random() * pool.length)];
-    }
-    const spot = DEEDS[id].marks && field.target ? EliteZone.centre(field.target) : null;
-    await first.update({ [`flags.${AM.ID}.${this.FLAG}`]: { id, used, spot, done: false } });
-    const whom = DEEDS[id].marks ? FallBack.esc(field.target?.name ?? '') : EliteTemper.goes(e.actor);
-    await ChatMessage.create({
-      content: CardLook.body({ img: deedPicture(id), title: EliteTies.say(`${id}.name`), sub: this.#say('ready'), text: EliteCard.rule(id, whom) }),
-      speaker: ChatMessage.getSpeaker({ actor: e.actor, alias: e.token.name }), style: CONST.CHAT_MESSAGE_STYLES.OTHER,
-      ...(e.token.hidden ? { whisper: this.#gms() } : {}),
-      flags: { [AM.ID]: { [this.READY]: { first: first.uuid, id } } }
+  /** One is chosen, unless there is one still to come: asked for from more sides than one, so each looks when it is its turn */
+  static #choose(first, id = null) {
+    return FallBack.inTurn(first, async () => {
+      const e = EliteTurns.isSecond(first) || !EliteTurns.tells(first.actor) ? null : EliteTemper.read(first), deeds = e ? EliteTemper.deeds(e.actor) : [], was = this.#act(first);
+      if (!deeds.length || (id ? !deeds.includes(id) : EliteTurns.called(first) && !was.done)) return;
+      const field = new EliteField(e), whens = EliteTurns.way(e.actor);
+      let used = (was.used ?? []).filter(d => deeds.includes(d));
+      if (!id) {
+        const can = deeds.filter(d => DEEDS[d].fits?.(field) ?? true);
+        let pool = can.filter(d => !used.includes(d));
+        if (!pool.length) { used = []; pool = can.filter(d => d !== was.id); }
+        if (!pool.length) pool = can.length ? can : deeds;
+        id = pool[Math.floor(Math.random() * pool.length)];
+      }
+      const spot = DEEDS[id].marks && field.target ? EliteZone.centre(field.target) : null;
+      await first.update({ [`flags.${AM.ID}.${this.FLAG}`]: { id, used, spot, done: false } });
+      const whom = DEEDS[id].marks ? FallBack.esc(field.target?.name ?? '') : EliteTemper.goes(e.actor);
+      await ChatMessage.create({
+        content: CardLook.body({ img: EliteItems.picture(e.actor, id), title: EliteItems.name(e.actor, id), sub: this.#say(whens === 'legendary' ? 'ready-legendary' : 'ready'), text: EliteItems.rule(e.actor, id, whom) }),
+        speaker: ChatMessage.getSpeaker({ actor: e.actor, alias: e.token.name }), style: CONST.CHAT_MESSAGE_STYLES.OTHER,
+        ...(e.token.hidden ? { whisper: this.#gms() } : {}),
+        flags: { [AM.ID]: { [this.READY]: { first: first.uuid, id } } }
+      });
     });
   }
 
@@ -110,28 +161,36 @@ export class EliteActs {
     if (game.messages.has(message.id)) await message.delete();
   }
 
+  /** On its second turn any of them is what that turn was for. At another time the one the table was told of is still to come, unless it was that one */
   static async #played(first, id) {
-    const { used = [], ...act } = first.flags?.[AM.ID]?.[this.FLAG] ?? {};
-    await first.update({ [`flags.${AM.ID}.${this.FLAG}`]: { ...act, id, used: [...new Set([...used, id])], done: true } });
+    const { used = [], ...act } = this.#act(first), now = first.parent.combatant, over = EliteTurns.firstOf(now) === first || id === act.id;
+    await first.update({ [`flags.${AM.ID}.${this.FLAG}`]: { ...act, used: [...new Set([...used, id])], ...(over ? { id, done: true } : {}), ...(EliteTurns.way(first.actor) === 'acts' ? {} : { at: now?.id ?? null }) } });
     await this.#sweep();
     await EliteTurns.keep(first.parent);
   }
 
-  /* ── its second turn ─────────────────────────────────────── */
+  /* ── its turns ───────────────────────────────────────────── */
 
   static async #turned(combat, back) {
     await this.#sweep();
     const before = combat.combatants.get(combat.previous?.combatantId), now = combat.combatant;
     if (!combat.started || back || before === now) return;
-    if (EliteTurns.isSecond(before)) {
-      const first = EliteTurns.firstOf(before);
-      if (first && this.#acts(first) && first.flags?.[AM.ID]?.[this.FLAG]?.done) { await this.#choose(first); await EliteTurns.keep(combat); }
+    for (const c of [...combat.combatants]) {
+      const { at } = this.#act(c), then = combat.combatants.get(at);
+      if (!at || !(at === now?.id || (c === now && (!then || then.isDefeated)))) continue;
+      await c.update({ [`flags.${AM.ID}.${this.FLAG}.at`]: null });
+      await EliteTies.over(c);
     }
-    if (!EliteTurns.isSecond(now)) return;
+    const was = EliteTurns.isSecond(before) ? EliteTurns.firstOf(before) : null;
+    if (was && this.#act(was).done) { await this.#choose(was); await EliteTurns.keep(combat); }
+    if (!EliteTurns.isSecond(now)) {
+      if (now && EliteTurns.way(now.actor) === 'legendary') await this.#choose(now);
+      return;
+    }
     const first = EliteTurns.firstOf(now);
     if (!first) return;
     await EliteTies.over(first);
-    if (this.#acts(first)) await this.#offer(first);
+    if (EliteTurns.way(first.actor) === 'acts') await this.#offer(first);
   }
 
   static async #offer(first) {
@@ -139,12 +198,12 @@ export class EliteActs {
     if (!e) return;
     const esc = FallBack.esc, id = EliteTemper.ready(first), deeds = EliteTemper.deeds(e.actor), hero = EliteTemper.mark(e), name = `<strong>${esc(e.token.name)}</strong>`;
     const lost = [...ConditionAutomation.INCAPACITATING].some(s => e.actor.statuses.has(s));
-    /* The one the table has heard of first, then the other two */
+    /* The one the table has heard of first, then the others */
     const buttons = [...(id ? [id] : []), ...deeds.filter(d => d !== id)].map(d => CardLook.press({
-      img: deedPicture(d), label: EliteTies.say(`${d}.name`), sub: d === id ? this.#say('announced') : '', tip: EliteCard.rule(d, esc(hero?.name ?? '')), attrs: ` data-am-act="${d}"`
+      img: EliteItems.picture(e.actor, d), label: EliteItems.name(e.actor, d), sub: d === id ? this.#say('announced') : '', tip: EliteItems.rule(e.actor, d, esc(hero?.name ?? '')), attrs: ` data-am-act="${d}"`
     })).join('');
     await ChatMessage.create({
-      content: CardLook.body({ title: this.#say('title'), text: this.#say(lost ? 'lost' : hero ? 'turn' : 'turn-nobody', { name, hero: `<strong>${esc(hero?.name ?? '')}</strong>` }), more: lost ? '' : `<div class="prompts">${buttons}</div>` }),
+      content: CardLook.body({ title: this.#say('title'), text: this.#say(lost ? 'lost' : hero ? 'turn' : 'turn-nobody', { name, hero: `<strong>${esc(hero?.name ?? '')}</strong>` }), more: lost || !buttons ? '' : `<div class="prompts">${buttons}</div>` }),
       speaker: ChatMessage.getSpeaker({ actor: e.actor, alias: e.token.name }), whisper: this.#gms(), style: CONST.CHAT_MESSAGE_STYLES.OTHER,
       flags: { [AM.ID]: { [this.TURN]: { first: first.uuid } } }
     });
@@ -162,11 +221,13 @@ export class EliteActs {
     if (!at) return;
     at.querySelector('.am-elite-gm')?.remove();
     if (!this.#now(message)) return;
-    const first = MagicField.doc(ready.first);
+    const { actor } = MagicField.doc(ready.first), esc = FallBack.esc, others = EliteTemper.deeds(actor).filter(d => d !== ready.id);
     const box = document.createElement('div');
     box.className = 'am-elite-gm';
-    box.innerHTML = `<p class="am-deed-line">${this.#say('answer', { text: EliteTies.say(`${ready.id}.answer`) })}</p><div class="am-spell-conditions"><span class="am-spell-conditions__label">${this.#say('instead')}</span>`
-      + `${EliteTemper.deeds(first.actor).filter(d => d !== ready.id).map(d => `<button type="button" class="am-spell-condition" data-am-act="${d}" data-tooltip="${FallBack.esc(EliteCard.rule(d, EliteTemper.goes(first.actor)))}"><img src="${deedPicture(d)}" alt=""><span>${EliteTies.say(`${d}.name`)}</span></button>`).join('')}</div>`;
+    /* A legendary one has no turn of its own for it that would ask */
+    const now = EliteTurns.way(actor) === 'legendary' ? `<button type="button" class="am-spell-condition" data-am-act="${ready.id}" data-am-now data-tooltip="${esc(this.#say('now-hint'))}"><i class="fa-solid fa-burst" inert></i><span>${this.#say('now')}</span></button>` : '';
+    box.innerHTML = `<p class="am-deed-line">${this.#say('answer', { text: EliteTies.say(`${ready.id}.answer`) })}</p><div class="am-spell-conditions">${now}${others.length ? `<span class="am-spell-conditions__label">${this.#say('instead')}</span>` : ''}`
+      + `${others.map(d => `<button type="button" class="am-spell-condition" data-am-act="${d}" data-tooltip="${esc(EliteItems.rule(actor, d, EliteTemper.goes(actor)))}"><img src="${esc(EliteItems.picture(actor, d))}" alt=""><span>${esc(EliteItems.name(actor, d))}</span></button>`).join('')}</div>`;
     at.append(box);
   }
 
@@ -191,7 +252,8 @@ export class EliteActs {
     event.stopPropagation();
     if (button.disabled) return;
     button.disabled = true;
-    Promise.resolve(flags[this.TURN] ? EliteCard.play(first, id) : this.#instead(message, first, id)).catch(err => {
+    const use = flags[this.TURN] || 'amNow' in button.dataset;
+    Promise.resolve(use ? this.#use(first, id) : this.#instead(message, first, id)).catch(err => {
       AM.log(1, 'Elite: an ability:', err);
       ui.notifications.error(`${AM.NAME}: ${err?.message ?? err}`);
     }).finally(() => { button.disabled = false; });

@@ -6,21 +6,31 @@
   {{!-- LEFT: sidebar with traditions + degree filter --}}
   <aside class="am-maneuver-sidebar">
 
-    <div class="am-sidebar-section">
-      <h4>
-        {{localize 'am.maneuvers.traditions'}}
-        {{#if traditionLimit}}
-          <small class="am-hint">
-            (<span class="am-selected-tradition-count">{{selectedTraditionCount}}</span> + {{entitlement.knownTraditions}}/{{traditionLimit}})
-          </small>
+    {{#if traditionLimit}}
+      <p class="am-hint">
+        {{localize 'am.maneuvers.traditions-open-label'}}:
+        <span class="am-selected-tradition-count">{{selectedTraditionCount}}</span> + {{entitlement.knownTraditions}}/{{traditionLimit}}
+      </p>
+    {{/if}}
+    {{#each groups}}
+    <div class="am-sidebar-section" data-kind="{{this.kind}}">
+      <h4 class="am-kind-heading">
+        <span>{{this.label}}</span>
+        {{#if this.tally}}
+          <small class="am-kind-tally {{#if this.tally.over}}am-over{{/if}}" data-kind="{{this.kind}}"
+            data-tooltip="{{this.tallyHint}}">{{this.tally.known}}/{{this.tally.of}}</small>
         {{/if}}
       </h4>
-      {{#each traditions}}
+      <button type="button" class="am-tradition-btn {{#if this.active}}am-active{{/if}}" data-tradition="{{this.key}}">
+        <span>{{this.all}}</span>
+        <small>({{this.count}})</small>
+      </button>
+      {{#each this.traditions}}
         {{!-- data-lore carries the tradition's own text, so right-click reads it
               the same way it does everywhere else. It belongs to no document,
               which is why it travels on the element. --}}
         <button type="button"
-          class="am-tradition-btn {{#if (eq this.key ../activeTradition)}}am-active{{/if}} {{#unless this.known}}am-unknown-tradition{{/unless}}"
+          class="am-tradition-btn {{#if this.active}}am-active{{/if}} {{#unless this.known}}am-unknown-tradition{{/unless}}"
           data-tradition="{{this.key}}"
           data-name="{{this.name}}"
           {{#if this.lore}}data-lore="{{this.lore}}"{{/if}}
@@ -31,6 +41,7 @@
         </button>
       {{/each}}
     </div>
+    {{/each}}
 
     <div class="am-sidebar-section">
       <h4>{{localize 'am.maneuvers.degree'}}</h4>

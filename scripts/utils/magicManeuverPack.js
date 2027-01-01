@@ -3,6 +3,7 @@ import { MAGIC_MANEUVERS, MM_SCHOOLS, MM_PROGRESSION } from '../data/magicManeuv
 import { indexFieldsFor } from './compendiumIndexFix.js';
 import { GrantAbsorber } from './grantAbsorber.js';
 import { grantsToV14 } from './grantFormat.js';
+import { FreshPools } from './freshPools.js';
 
 /* One icon each, from Foundry's own set as a5e's maneuvers are. All of them
    shared one rune before, so in the compendium browser and the sidebar the
@@ -63,13 +64,14 @@ const MM_ICONS = {
 export class MagicManeuverPack {
 
   static PACK_NAME = 'a5e-mancer-magic-maneuvers';
-  static VERSION   = 16;         // bump to force a rebuild after data changes (16: Stay, Exchange, new Poison and Cleansing, Residue rolls)
+  static VERSION   = 18;         // bump to force a rebuild after data changes (18: Exchange with a save, 60 ft, 2nd degree)
   /* A line of the catalogue's text that a change of rules took away. A learned
      copy that still has it is brought up to date, once, after the rebuild
      (#renewLearned); a copy whose text somebody wrote themselves is left alone. */
   static #OLD_RULE = {
-    poison:    'takes a -1 penalty to its d20 rolls',
-    cleansing: 'for each healing die that rolled its highest number'
+    poison:    { says: 'takes a -1 penalty to its d20 rolls' },
+    cleansing: { says: 'for each healing die that rolled its highest number' },
+    exchange:  { says: 'at that moment. You and the creature swap places', degree: 3, cost: 3 }
   };
   /* The feature that gives a magic maneuver caster its exertion pool, kept
      under one id so a character's copy is always recognisable. */
@@ -400,8 +402,10 @@ export class MagicManeuverPack {
     const run = (async () => {
       const charLevel = [...actor.items].filter(i => i.type === 'class')
         .reduce((n, c) => n + (Number(c.system?.classLevels) || 0), 0) || 1;
+      const before = FreshPools.of(actor);
       const [created] = await actor.createEmbeddedDocuments('Item', [this.featureData()], { noGrant: true });
       if (created) await GrantAbsorber.apply(actor, created, {}, { charLevel, clsLevel: charLevel });
+      await FreshPools.fill(actor, before);
       AM.log(3, `${actor.name}: Magic Maneuvers feature added, with its exertion pool`);
       return created ?? null;
     })();
@@ -506,23 +510,7 @@ export class MagicManeuverPack {
     for (const item of actor?.items ?? []) {
       const m = item.type === 'maneuver' && MAGIC_MANEUVERS.find(x => x.id === item.flags?.[AM.ID]?.maneuverId);
       if (!m) continue;
-      const change = {};
-      const description = this.itemData(m).system.description;
-      if ((item._source.system?.description ?? '') !== description) change['system.description'] = description;
-      if (item._source.system?.exertionCost !== m.cost) change['system.exertionCost'] = m.cost;
-      if (item._source.system?.degree !== m.degree) change['system.degree'] = m.degree;
-      const [actionId, action] = Object.entries(item._source.system?.actions ?? {})[0] ?? [];
-      if (actionId) {
-        const at = `system.actions.${actionId}`;
-        if ((action.activation?.reactionTrigger ?? '') !== (m.reactionTrigger ?? '')) change[`${at}.activation.reactionTrigger`] = m.reactionTrigger ?? '';
-        const [rangeId, range] = Object.entries(action.ranges ?? {})[0] ?? [];
-        if (m.range && !rangeId) change[`${at}.ranges.${foundry.utils.randomID()}`] = { range: m.range, unit: 'feet', value: 0 };
-        else if (m.range && range?.range !== m.range) change[`${at}.ranges.${rangeId}.range`] = m.range;
-        const [consumerId, consumer] = Object.entries(action.consumers ?? {}).find(([, c]) => c?.type === 'resource' && c?.resource === 'exertion') ?? [];
-        if (consumerId && consumer.quantity !== m.cost) change[`${at}.consumers.${consumerId}.quantity`] = m.cost;
-        const rolls = Object.keys(action.rolls ?? {}).length ? null : this.#rolls(m);
-        if (rolls) change[`${at}.rolls`] = rolls;
-      }
+      const change = this.#asCatalogued(item, m);
       if (!Object.keys(change).length) continue;
       updates.push({ _id: item.id, ...change });
       names.push(item.name);
@@ -531,10 +519,32 @@ export class MagicManeuverPack {
     return names.map(n => `${n}: as the catalogue has it now`);
   }
 
+  /** What makes a learned copy say, cost and reach what the catalogue does. */
+  static #asCatalogued(item, m) {
+    const change = {}, system = item._source.system ?? {};
+    const description = this.itemData(m).system.description;
+    if ((system.description ?? '') !== description) change['system.description'] = description;
+    if (system.exertionCost !== m.cost) change['system.exertionCost'] = m.cost;
+    if (system.degree !== m.degree) change['system.degree'] = m.degree;
+    const [actionId, action] = Object.entries(system.actions ?? {})[0] ?? [];
+    if (!actionId) return change;
+    const at = `system.actions.${actionId}`;
+    if ((action.activation?.reactionTrigger ?? '') !== (m.reactionTrigger ?? '')) change[`${at}.activation.reactionTrigger`] = m.reactionTrigger ?? '';
+    const [rangeId, range] = Object.entries(action.ranges ?? {})[0] ?? [];
+    if (m.range && !rangeId) change[`${at}.ranges.${foundry.utils.randomID()}`] = { range: m.range, unit: 'feet', value: 0 };
+    else if (m.range && range?.range !== m.range) change[`${at}.ranges.${rangeId}.range`] = m.range;
+    const [consumerId, consumer] = Object.entries(action.consumers ?? {}).find(([, c]) => c?.type === 'resource' && c?.resource === 'exertion') ?? [];
+    if (consumerId && consumer.quantity !== m.cost) change[`${at}.consumers.${consumerId}.quantity`] = m.cost;
+    const rolls = Object.keys(action.rolls ?? {}).length ? null : this.#rolls(m);
+    if (rolls) change[`${at}.rolls`] = rolls;
+    return change;
+  }
+
   /**
    * After a rebuild: the copies in the world that still say a rule the catalogue
    * no longer has, and Residue learned before it rolled anything. Their text and
-   * rolls only, and only those: every other edit to a copy is its owner's.
+   * rolls only, and only those: every other edit to a copy is its owner's. A rule
+   * that changed its degree and cost too brings them, to a copy that had the old.
    */
   static async #renewLearned() {
     let n = 0;
@@ -543,9 +553,12 @@ export class MagicManeuverPack {
       for (const item of actor.items) {
         const m = item.type === 'maneuver' ? MAGIC_MANEUVERS.find(x => x.id === item.flags?.[AM.ID]?.maneuverId) : null;
         if (!m) continue;
-        const change = {}, old = this.#OLD_RULE[m.id];
-        if (old && (item._source.system?.description ?? '').includes(old)) change['system.description'] = this.#describe(m);
-        const [actionId, action] = Object.entries(item._source.system?.actions ?? {})[0] ?? [];
+        const change = {}, old = this.#OLD_RULE[m.id], system = item._source.system ?? {};
+        if (old && (system.description ?? '').includes(old.says)) {
+          if (old.cost && system.exertionCost === old.cost && system.degree === old.degree) Object.assign(change, this.#asCatalogued(item, m));
+          else change['system.description'] = this.#describe(m);
+        }
+        const [actionId, action] = Object.entries(system.actions ?? {})[0] ?? [];
         const rolls = actionId && !Object.keys(action.rolls ?? {}).length ? this.#rolls(m) : null;
         if (rolls) change[`system.actions.${actionId}.rolls`] = rolls;
         if (Object.keys(change).length) updates.push({ _id: item.id, ...change });

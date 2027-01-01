@@ -1,6 +1,6 @@
-/* An elite's three abilities and its second turn, in real Foundry with a GM and
+/* An elite's three maneuvers and its second turn, in real Foundry with a GM and
  * a player (EliteTurns, EliteActs, EliteDeeds, EliteDoing, EliteCard, EliteTies,
- * EliteMap, 2026-12-30).
+ * EliteMap, 2026-12-30; EliteItems, 2026-12-31).
  *
  * "At least three unique ones for each kind, and all three from the start; let
  * it act twice a round, on its own initiative and in the middle" (the user).
@@ -13,6 +13,10 @@
  *     with the ability's name; a5e does not count it as a new round;
  *   - the table is told a round ahead, the GM alone how it is answered, and may
  *     put another in its place; three rounds bring three different ones;
+ *   - they are used from its sheet as every attack is, and what the GM has changed
+ *     there is what is played: a name, a save, the damage, the words, one deleted or
+ *     dragged over from another; outside of a fight a5e makes its own card of them;
+ *   - a legendary creature uses them out of turn, told beforehand as well;
  *   - the player saves and answers on the card, and sees the zone on the map.
  * The dice are held to their lowest or highest here, so a hit of the ogre's club
  * (2d8 + 4) is 6 or 20 and everybody fails or saves.
@@ -52,9 +56,9 @@ const LIB = `(async () => {
   const wait = (ms) => new Promise(r => setTimeout(r, ms));
   const until = async (f, ms = 6000) => { const t = Date.now(); let v; while (!(v = await f()) && Date.now() - t < ms) await wait(40); return v; };
   const base = '/modules/a5e-mancer/scripts/', M = 'a5e-mancer', S = 100;
-  const [{ EliteCard }, { EliteTemper }, { EliteTies }, { EliteTurns }, { EliteBlow }, { DEEDS }, { KINDS }] = await Promise.all(['utils/eliteCard.js', 'utils/eliteTemper.js', 'utils/eliteTies.js', 'utils/eliteTurns.js', 'utils/eliteBlow.js', 'utils/eliteDeeds.js', 'data/eliteKinds.js'].map(f => import(base + f)));
+  const [{ EliteCard }, { EliteTemper }, { EliteTies }, { EliteTurns }, { EliteBlow }, { DEEDS }, { KINDS }, { EliteItems }] = await Promise.all(['utils/eliteCard.js', 'utils/eliteTemper.js', 'utils/eliteTies.js', 'utils/eliteTurns.js', 'utils/eliteBlow.js', 'utils/eliteDeeds.js', 'data/eliteKinds.js', 'utils/eliteItems.js'].map(f => import(base + f)));
   const strip = (h) => String(h ?? '').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim();
-  const am = window.am = { wait, until, M, S, strip, EliteCard, EliteTemper, EliteTies, EliteTurns, EliteBlow, DEEDS, KINDS };
+  const am = window.am = { wait, until, M, S, strip, EliteCard, EliteTemper, EliteTies, EliteTurns, EliteBlow, DEEDS, KINDS, EliteItems };
   am.scene = () => game.scenes.getName('AM acts check');
   am.t = (n) => am.scene().tokens.getName(n);
   am.combat = () => game.combats.find(c => c.scene?.id === am.scene()?.id);
@@ -75,6 +79,10 @@ const LIB = `(async () => {
   am.walk = async (n, x, y) => { await am.moves([[n, x, y]], 'walk'); await wait(250); };
   am.said = (re, since = 0) => game.messages.contents.slice(since).map(m => strip(m.content)).filter(t => re.test(t));
   am.elite = (more) => am.t('Ogre').actor.update({ ['flags.' + M + '.elite']: more });
+  /* As the GM chooses it in the settings: what stands on the sheet goes with it */
+  am.choose = async (key, value) => { const a = am.t('Ogre').actor; if (a.flags[M].elite[key] === value) return; await am.elite({ [key]: value }); await EliteItems.sync(a, key); await until(() => !am.combat() || !EliteTurns.tells(a) || EliteTurns.called(am.first()), 4000); };
+  am.item = (id) => EliteItems.item(am.t('Ogre').actor, id);
+  am.use = (id) => { const i = am.item(id); return i.activate([...i.actions.keys()][0], { skipRollDialog: true }); };
   am.fresh = async () => {
     const s = am.scene(), own = ['Ogre', 'Ann', 'Bob', 'Cat', 'Goblin'];
     for (const n of own) { const a = am.t(n).actor; for (const id of a.effects.map(e => e.id)) if (a.effects.has(id)) await a.effects.get(id).delete().catch(() => {}); }
@@ -87,7 +95,7 @@ const LIB = `(async () => {
   am.state = (m) => game.messages.get(m.id)?.flags[M].deed;
   /* One ability from its place on the field to the last word on its card */
   am.run = async (kind, id, { dice = 'fail', before = null, kept = null, answer = null } = {}) => {
-    am.dice(dice); await am.fresh(); await am.elite({ kind, who: 'last' });
+    am.dice(dice); await am.fresh(); await am.choose('kind', kind); await am.elite({ who: 'last' });
     if (kept) await am.first().update({ ['flags.' + M + '.temper']: kept() });
     await before?.();
     await am.first().update({ ['flags.' + M + '.act']: { id, used: [], spot: DEEDS[id].marks ? { x: 1450, y: 850 } : null, done: false } });
@@ -143,12 +151,11 @@ try {
   const start = await ev(`const s = am.scene(), c = await Combat.create({ scene: s.id, active: true });
     await c.createEmbeddedDocuments('Combatant', [['Ann', 20], ['Ogre', 15], ['Bob', 10], ['Cat', 5], ['Goblin', 14]].map(([n, i]) => ({ tokenId: am.t(n).id, sceneId: s.id, actorId: am.t(n).actorId, initiative: i })));
     await c.startCombat(); await am.wait(300); const plain = c.combatants.size, n = game.messages.size;
-    await am.t('Ogre').actor.update({ 'system.details.elite': true }); await am.until(() => am.second()); await am.until(() => foundry.applications.instances.get('a5e-mancer-elite')?.rendered);
-    const win = foundry.applications.instances.get('a5e-mancer-elite').element, text = win.innerText.replace(/\\s+/g, ' '), list = [...win.querySelectorAll('.am-elite-deeds strong')].map(x => x.textContent.replace(/\\.$/, '')).join();
-    await foundry.applications.instances.get('a5e-mancer-elite').close(); const kept = am.t('Ogre').actor.flags[am.M].elite, act = am.first().flags[am.M].act;
-    return { plain, all: c.combatants.size, turns: c.turns.map(x => x.name + ' ' + x.initiative).join(), kept, act, text, list, hp: am.hp('Ogre'), told: am.said(/Getting ready for its second turn/, n), title: am.EliteTies.say(act.id + '.name') };`);
+    await am.t('Ogre').actor.update({ 'system.details.elite': true }); await am.until(() => am.second()); await am.until(() => am.first().flags[am.M]?.act);
+    const a = am.t('Ogre').actor, deeds = a.items.filter(i => i.flags[am.M]?.deed).sort((x, y) => x.sort - y.sort), kept = a.flags[am.M].elite, act = am.first().flags[am.M].act;
+    return { plain, all: c.combatants.size, turns: c.turns.map(x => x.name + ' ' + x.initiative).join(), kept, act, list: deeds.map(i => i.type + ' ' + i.name).join(), text: am.strip(deeds[0].system.description), secret: am.strip(deeds[0].system.secretDescription), window: !!foundry.applications.instances.get('a5e-mancer-elite'), hp: am.hp('Ogre'), told: am.said(/Getting ready for its second turn/, n), title: am.EliteTies.say(act.id + '.name') };`);
   check(start.kept.kind === 'giant' && start.kept.who === 'last' && start.kept.strike === 'acts' && start.hp === 120, 'the skull: a giant, goes for whoever hurt it last, twice the hit points', start);
-  check(start.list === 'Hurl a Body,Quake,Bury' && /Step out from under its hand/.test(start.text) && /Two turns, an ability on the second/.test(start.text), 'its window tells the three abilities and how they are answered', start);
+  check(start.list === 'maneuver Hurl a Body,maneuver Quake,maneuver Bury' && /its target/.test(start.text) && /DC .*saving throw/.test(start.text) && /^The party can answer: .*Step out from under its hand/.test(start.secret) && !start.window, 'three elite maneuvers on its sheet, with the figures, and for the GM how they are answered', start);
   check(start.turns === `Ann 20,Ogre 15,Goblin 14,Bob 10,Cat 5,Ogre: ${start.title} 4`, 'its second turn stands after half of the heroes, by its ability\'s name', start);
   check(start.told.length === 1 && start.told[0].startsWith(`${start.title} Getting ready for its second turn`), 'and the table is told what is coming', start);
 
@@ -271,6 +278,36 @@ try {
     check(swap.id !== swap.was && /Only you see this/.test(swap.gm) && swap.name === `Ogre: ${swap.title}` && swap.said.includes(swap.title) && swap.boxes === 1, 'the GM puts another in its place: told anew, the old word taken back, and nothing to press on what is past', swap);
     check(hears.text.includes(swap.title) && !hears.gm && hears.turn === swap.name, 'the player hears what it does, and not how it is answered', hears);
 
+    /* ── from its sheet ── */
+    const sheet = await ev(`await am.fresh(); await am.moves([['Bob', 12, 8]]); ${to('Ogre2')} am.dice('fail'); const seen = new Set(game.messages.keys()); await am.use('quake'); await am.wait(400);
+      const made = game.messages.contents.filter(m => !seen.has(m.id)), m = made.find(m => m.flags?.[am.M]?.deed); am.dice(); return { made: made.map(m => m.type + ' ' + Object.keys(m.flags?.[am.M] ?? {})), title: am.strip(m?.content).slice(0, 5), used: am.first().flags[am.M].act.used, done: am.first().flags[am.M].act.done, rows: m?.flags[am.M].deed.rows.map(r => r.name).sort().join() };`);
+    check(J(sheet.made) === '["base deed"]' && sheet.title === 'Quake' && sheet.done && sheet.rows === 'Ann,Bob', 'used from its sheet on its second turn: the same card, and none of a5e\'s beside it', sheet);
+    const early = await ev(`${to('Ogre')} await am.wait(300); const ready = am.EliteTemper.ready(am.first()), other = am.EliteTemper.deeds(am.t('Ogre').actor).find(d => d !== ready); am.dice('fail'); const m = await am.use(other); am.dice(); await am.wait(300); return { ready, other, card: !!m, still: am.EliteTemper.ready(am.first()), used: am.first().flags[am.M].act.used };`);
+    check(early.card && early.still === early.ready && early.used.includes(early.other), 'used on its first turn, another than the table was told of: that one is still to come', early);
+    const edited = await ev(`const a = am.t('Ogre').actor, q = am.item('quake'), [id, x] = Object.entries(q._source.system.actions)[0], at = 'system.actions.' + id, p = at + '.prompts.' + Object.keys(x.prompts)[0], r = at + '.rolls.' + Object.keys(x.rolls)[0], was = q.toObject();
+      await q.update({ name: 'Stomp', 'system.description': '<p>It stomps on <strong>its target</strong> & all about.</p>', [p + '.saveDC.bonus']: '17', [p + '.ability']: 'con', [r + '.formula']: '10', [r + '.damageType']: 'fire' });
+      const out = await am.run('giant', 'quake'), state = am.state(out.m), name = am.EliteItems.name(a, 'quake'); await q.delete(); await a.createEmbeddedDocuments('Item', [was]); return { name, text: out.text, content: am.strip(out.m.content), dc: state.dc, save: state.save, parts: state.parts, ann: am.hp('Ann') };`);
+    check(edited.name === 'Stomp' && /^Stomp It stomps on Ann (&amp;|&) all about\.$/.test(edited.content) && edited.dc === 17 && edited.save === 'con' && J(edited.parts) === '[{"type":"fire","n":10}]' && edited.ann === 190, 'renamed, with another save, damage and words on the sheet: so it is played', edited);
+    const fewer = await ev(`const a = am.t('Ogre').actor, bury = am.item('bury').toObject(), n = game.messages.size; await am.first().update({ ['flags.' + am.M + '.act']: { id: 'bury', used: [], spot: null, done: false } }); await am.wait(300); await am.item('bury').delete(); await am.until(() => { const id = am.first().flags[am.M].act.id; return id !== 'bury' && am.second()?.name === 'Ogre: ' + am.EliteTies.say(id + '.name'); });
+      const two = am.EliteTemper.deeds(a), id = am.first().flags[am.M].act.id, said = am.said(/Getting ready/, n).at(-1); await am.item('quake').update({ name: 'Stomp' }); await am.first().update({ ['flags.' + am.M + '.act']: { id: 'quake', used: [], spot: null, done: false } }); await am.until(() => am.second()?.name === 'Ogre: Stomp', 3000); const renamed = am.second().name; await am.item('quake').update({ name: 'Quake' });
+      await a.createEmbeddedDocuments('Item', [bury, { name: 'Gaze', type: 'maneuver', flags: { [am.M]: { eliteItem: 'deed', deed: 'gaze' } } }]); await am.wait(300); const four = am.EliteTemper.deeds(a); await am.item('gaze').delete(); return { two, id, said, renamed, four };`);
+    check(J(fewer.two) === '["hurl","quake"]' && ['hurl', 'quake'].includes(fewer.id) && fewer.said?.startsWith(fewer.id === 'hurl' ? 'Hurl' : 'Quake') && fewer.renamed === 'Ogre: Stomp' && fewer.four.length === 4 && fewer.four.includes('gaze'), 'deleted: another is got ready in its place; renamed: the order of turns says so; a fourth dragged over counts', fewer);
+
+    /* ── a legendary one ── */
+    const crown = await ev(`await am.fresh(); await am.choose('kind', 'dragon'); await am.first().update({ ['flags.' + am.M + '.act']: { id: 'gale', used: ['gale'], spot: null, done: true } }); await am.choose('strike', 'legendary'); await am.until(() => !am.second()); const n = game.messages.size; ${to('Ogre')} await am.until(() => am.said(/legendary action/, n).length, 3000);
+      const cost = Object.values(am.item('wall')._source.system.actions)[0].activation, said = am.said(/Getting ready for a legendary action/, n).length, whisper = game.messages.contents.filter(m => m.flags?.[am.M]?.eliteTurn).length;
+      return { second: !!am.second(), cost: cost.type + ' ' + cost.cost, said, whisper, name: am.first().name, elsewhere: am.combat().turns.map(t => t.name).join() };`);
+    check(!crown.second && crown.cost === 'legendaryAction 2' && crown.said === 1 && !crown.whisper && crown.elsewhere === 'Ann,Ogre,Goblin,Bob,Cat', 'legendary: no second turn, and on its own turn the table is told what it does as a legendary action', crown);
+    const now = await ev(`${to('Bob')} const m0 = game.messages.contents.findLast(m => m.flags?.[am.M]?.eliteReady), was = m0.flags[am.M].eliteReady.id;
+      /* The GM would rather have the wall: put in its place, then used */
+      if (was !== 'wall') { document.querySelector('#chat [data-message-id="' + m0.id + '"] .am-elite-gm [data-am-act="wall"]').click(); await am.until(() => am.EliteTemper.ready(am.first()) === 'wall' && !game.messages.has(m0.id), 4000); await am.wait(300); }
+      const m1 = game.messages.contents.findLast(m => m.flags?.[am.M]?.eliteReady), press = document.querySelector('#chat [data-message-id="' + m1.id + '"] [data-am-now]'), label = am.strip(press?.innerHTML); am.dice('fail'); const seen = new Set(game.messages.keys()); press?.click();
+      const m = await am.until(() => game.messages.contents.find(m => m.flags?.[am.M]?.deed && !seen.has(m.id)), 4000); if (m) { await am.until(() => am.card(m)); am.card(m, '[data-am-deed="deal"]')?.click(); await am.until(() => am.state(m).done, 6000); } am.dice(); const burns = am.grounds('fire').length, again = document.querySelectorAll('#chat [data-am-now]').length;
+      ${to('Cat')} ${to('Ann')} ${to('Ogre')} const later = am.grounds('fire').length, next = am.EliteTemper.ready(am.first()); ${to('Goblin')} const last = am.grounds('fire').length; ${to('Bob')} await am.until(() => !am.grounds('fire').length, 2500); return { label, card: !!m, burns, again, later, last, over: am.grounds('fire').length, next };`);
+    check(now.label === 'Use it now' && now.card && now.burns === 1 && now.again === 0, 'one press in another\'s turn and it is done', now);
+    check(now.later === 1 && now.last === 1 && now.over === 0 && ['gale', 'breath'].includes(now.next), 'what it leaves lasts a round, until the turn it was used in comes again; the next is got ready on its own turn', now);
+    await ev(`await am.choose('strike', 'acts'); await am.choose('kind', 'giant'); await am.until(() => am.second()); return 1;`);
+
     const count = await ev(`const a = am.t('Ogre').actor; await am.fresh(); ${to('Ogre')} const r = am.combat().combatant.flags.a5e?.roundOfLastTurn ?? null; await a.toggleStatusEffect('poisoned', { active: true }); const e = a.effects.find(x => x.statuses.has('poisoned')); await e.update({ duration: { value: 1, units: 'rounds', expiry: 'turnStart' }, start: { ...e.start, combatant: am.first().id, round: am.combat().round, turn: am.combat().turn } }); ${to('Ogre2')} const during = am.has('Ogre', 'poisoned'); const hurt = am.first().flags[am.M].temper; ${to('Ogre')} await am.until(() => !am.has('Ogre', 'poisoned'), 2500); return { during, after: am.has('Ogre', 'poisoned') };`);
     check(count.during && !count.after, 'a round is a round to its conditions: they end on its first turn, not on the second', count);
 
@@ -299,6 +336,8 @@ try {
     check(!fell.second && J(fell.ties) === '["buried","",""]', 'it falls: no second turn, what it held lets go, the buried are still buried', fell);
     const over = await ev(`await am.t('Ogre').actor.update({ 'system.attributes.hp.value': 120 }); await am.until(() => am.second(), 3000); const up = !!am.second(); await am.run('undead', 'lights', { before: async () => { am.lamp = (await am.scene().createEmbeddedDocuments('AmbientLight', [{ x: 1500, y: 1500, config: { dim: 20, bright: 10 } }]))[0].id; } }); const out = am.scene().lights.get(am.lamp).hidden; await am.EliteTies.put(am.t('Ann').actor, am.t('Ogre'), 'buried', { statuses: ['restrained'] });
       await am.combat().delete(); await am.until(() => !am.scene().lights.get(am.lamp).hidden); await am.wait(500); return { up, out, lit: !am.scene().lights.get(am.lamp).hidden, ties: ['Ann', 'Bob', 'Cat'].map(am.ties), notes: game.messages.contents.filter(m => m.flags?.[am.M]?.eliteTurn || m.flags?.[am.M]?.tieNote).length, drawn: ${drawn} };`);
+    const plainly = await ev(`const a = am.t('Ogre').actor, seen = new Set(game.messages.keys()); await am.choose('kind', 'giant'); await am.use('quake'); const m = await am.until(() => game.messages.contents.find(m => !seen.has(m.id)), 5000); await am.wait(400); const r = { type: m?.type, item: m?.system?.itemId === am.item('quake').uuid, deed: !!m?.flags?.[am.M]?.deed, rolls: (m?.system?.rollData ?? []).map(r => r.type).join(), prompts: (m?.system?.prompts ?? []).length }; await m?.delete(); return r;`);
+    check(plainly.type === 'item' && plainly.item && !plainly.deed && plainly.rolls === 'damage' && plainly.prompts === 1, 'with no fight on: a5e\'s own card of it, with its damage and its save', plainly);
     check(over.up && over.out && over.lit && J(over.ties) === '["","",""]' && over.notes === 0 && over.drawn === 0, 'the fight over: nothing is left on anybody or on the map, and the lamps burn', over);
   }
 } catch (err) {

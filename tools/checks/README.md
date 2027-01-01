@@ -1033,14 +1033,16 @@ the screen pixel by pixel: a difference is a change that was missed.
 
 Written with the Material look (2026-12-27). Walks every step and mode of the
 builder, the level-up window and the pickers, also as small as a laptop makes them,
-the window of an elite's choices, its cards in a fight (what it gets ready with the GM's part,
-its second turn, an ability before and after, a hero held), and one chat card of each kind the world has, and asks of every text whether it can
+what an elite has on its sheet (ours and a5e's), its settings, its cards in a fight (what it gets
+ready with the GM's part, its second turn, an ability before and after, a hero held), and one chat
+card of each kind the world has, and asks of every text whether it can
 be read against what is behind it (4.5:1, large ones and icons 3:1), whether its box
 cuts it, and of every control whether a press in its middle lands on it. Of the elite it
 asks one thing more (2026-12-30: "the interface, please, make it match the general
-interface"): its window is laid beside Foundry's Prototype Token form and its cards beside
-a5e's own card of a greatclub, and fonts, colours, corners and sizes must be the same part
-by part, in every look. A look is a
+interface"): its settings are laid beside Foundry's Prototype Token form, its cards beside
+a5e's own card of a greatclub, and the heading over its maneuvers, which the styles draw on
+a5e's sheet, beside a5e's own headings; fonts, colours, corners and sizes must be the same
+part by part, in every look. A look is a
 set of modules and an interface scheme: the user's own is `theme+yf`. The world's
 module setting is changed for a look and put back at the end; a run that is killed
 leaves it changed. What it found the first time: the footer of a small builder wider
@@ -1068,11 +1070,21 @@ The magic maneuvers as a table uses them (`MagicCast`, `MagicEffects`, `MagicDam
 `MagicField`): a player casts plain spells of each type at creatures 5, 15 and 45 feet
 apart in an encounter, presses what the card offers, and the GM's client does it. It
 has what is offered and what is not, that the GM does not see a player's row, the
-choice between creatures, every mark and when it goes, damage pressed whole and by
-half, whom Foresight tells, the reactions that come by themselves, exertion too low,
+choice between creatures, every mark and when it goes, Stay on an elite that runs by
+its own maneuver (2027-01-02: it was taken for one thrown, and the damage for nobody's),
+Exchange within 60 feet and behind one Constitution save (the same day: "it sounds overpowered too"),
+damage pressed whole and by half, whom Foresight tells, the reactions that come by themselves, exertion too low,
 the setting off, a maneuver used from the sheet, and a level-up pick no open school can
 fill. `mc.d20(n, …)` makes every d20 show n, and saves roll without their window. Three to
 five minutes. Both browsers draw the map, so nothing heavy beside it.
+
+## `managemaneuvers.mjs` — live, no canvas
+
+    node tools/checks/managemaneuvers.mjs --url <a copy's url> --user <a GM's user id> [--shot <png>]
+
+The sheet's "Manage Maneuvers", and a pool that is there to be used (2027-01-02, "what about the last magic maneuvers we added?"). They worked, and a hero could still meet none of them: the six schools stood by the alphabet among forty combat traditions, and the exertion pool a caster's first one brings came 0/6, so a spell's card offered nothing. A wizard's window opens on the schools, a fighter's on the combat traditions, each with a count against the class tables that follows the ticks; the first magic maneuver brings a full pool; one that was there before keeps what is left in it; a rogue who gets the pool by levelling up has it full as well. The new character's own slots and exertion are in `builder.mjs`.
+
+It makes its own characters and removes them. Half a minute.
 
 ## `chatcards.mjs` — live, no canvas
 
@@ -1102,14 +1114,25 @@ it in the rule, so the chat's parts are `am-chat-…`.
 
     node tools/checks/elite.mjs --url <a copy's url> --user <a GM's user id>
 
-The skull that makes any monster an elite (`Elite`), whom it goes for (`EliteTemper`) and
-the flame round its token (`EliteLook`). It presses the skull on a5e's sheet and on ours
-and has the monster back to the letter, one given half of its hit points back as well; turns
+The skull that makes any monster an elite (`Elite`), what it then has on its sheet
+(`EliteItems`), whom it goes for (`EliteTemper`) and the flame round its token
+(`EliteLook`). It presses the skull on a5e's sheet and on ours, looks for the red group of
+elite maneuvers on the front page and on the page of maneuvers of each, opens the settings
+by the right button and
+has the monster back to the letter, one given half of its hit points back as well; turns
 a token alone and a sidebar actor with its tokens, also twice and three times in a hurry;
 rolls its damage as each way of fighting has it; then fights a round with four heroes: who the
 temper names, the legendary answer, and what the player sees. An elite of the book must never
-be doubled, and one with a blow of 2.99.16 or 2.99.17 loses that item when its fight begins.
-Its three abilities and its second turn have a check of their own, `eliteacts.mjs`.
+be doubled, one of 2.99.16 to 2.99.18 is given its maneuvers once and loses the blow made for
+it then, and a legendary creature has them as legendary actions.
+What the maneuvers do and the second turn have a check of their own, `eliteacts.mjs`.
+
+How the group is known: a5e draws the front page of its sheet itself, as one list with no
+place for a heading, and nothing of an item reaches the page but its name and its picture. So
+the pictures of what is the elite's end in `?elite` (`?elite-maneuver`), which is the same
+file to the browser and to Foundry, and the styles go by that. The degree 6 of the maneuvers
+is defined on `CONFIG.A5E.maneuverDegrees` as not enumerable: a5e reads it by number for a
+heading and never lists it, so no hero is offered such a maneuver.
 
 A token's document holds the place it is *drawn* at while it walks, `_source` where it
 is going: zones and distances are reckoned from the second, only the drawing from the
@@ -1125,12 +1148,13 @@ Two minutes, half of it two clients loading. The checks for the sheet itself are
 
     node tools/checks/eliteacts.mjs --url <a copy's url> --user <a GM's user id> [--only deeds|turns] [--deed <id>,<id>...]
 
-An elite's three abilities and its second turn (`EliteTurns`, `EliteActs`, `EliteDeeds`,
-`EliteDoing`, `EliteCard`, `EliteTies`, `EliteMap`). `deeds` does all forty-five from the button
-on their card and asks whom each caught and what became of them; `turns` what they leave behind
-(fire, slime, a chain, a swallowed hero), the second turn in the order of turns, the word a round
-ahead, the GM's three chips, the player's save on the card, the zone on the map, and that the end
-of the fight leaves nothing. A minute and a half each. `--deed` runs only the abilities named.
+An elite's maneuvers and its second turn (`EliteItems`, `EliteTurns`, `EliteActs`,
+`EliteDeeds`, `EliteDoing`, `EliteCard`, `EliteTies`, `EliteMap`). `deeds` does all forty-five,
+with the figures that stand on the sheet, and asks whom each caught and what became of them;
+`turns` what they leave behind (fire, slime, a chain, a swallowed hero), the second turn in the
+order of turns, the word a round ahead, the GM's three chips, the player's save on the card, a
+maneuver used from the sheet, changed, deleted and dragged over there, the legendary way, the
+zone on the map, and that the end of the fight leaves nothing. A minute and a half each. `--deed` runs only the abilities named.
 
 The dice are held: a page's `CONFIG.Dice.randomUniform` is Foundry's own way to it, so a hit of
 the ogre's club is 6 or 20. A token's place is asked of `_source`: `document.x` follows the picture

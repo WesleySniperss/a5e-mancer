@@ -1,4 +1,4 @@
-{{!-- An elite's choices: whom it goes for, how it fights, and its three abilities (EliteDialog). A form of Foundry's own make, so that whatever paints Foundry's forms paints it --}}
+{{!-- An elite's settings (EliteDialog); its abilities are on its sheet. A form of Foundry's own make, so that whatever paints Foundry's forms paints it --}}
 <section class="am-elite standard-form scrollable">
   <p class="am-elite-got">{{got}}</p>
 
@@ -9,7 +9,7 @@
         {{#each who}}<option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>{{/each}}
       </select>
     </div>
-    <p class="hint shown">{{whoHint}}</p>
+    <p class="hint">{{whoHint}}</p>
   </div>
 
   <div class="form-group">
@@ -19,24 +19,17 @@
         {{#each ways}}<option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>{{/each}}
       </select>
     </div>
-    {{#if wayHint}}<p class="hint shown">{{wayHint}}</p>{{/if}}
   </div>
 
-  {{#if kinds}}
-    <div class="form-group">
-      <label for="{{id}}-kind">{{localize 'am.elite.kind'}}</label>
-      <div class="form-fields">
-        <select id="{{id}}-kind" data-elite="kind">
-          {{#each kinds}}<option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>{{/each}}
-        </select>
-      </div>
+  <div class="form-group">
+    <label for="{{id}}-kind">{{localize 'am.elite.kind'}}</label>
+    <div class="form-fields">
+      <select id="{{id}}-kind" data-elite="kind">
+        {{#each kinds}}<option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>{{/each}}
+      </select>
     </div>
-    <ul class="am-elite-deeds">
-      {{#each deeds}}
-        <li><img src="{{this.img}}" alt=""><div><strong>{{this.name}}</strong><p>{{this.rule}}</p><p class="am-elite-answer">{{this.answer}}</p></div></li>
-      {{/each}}
-    </ul>
-  {{/if}}
+    <p class="hint">{{localize 'am.elite.kind-hint'}}</p>
+  </div>
 
   <div class="form-group">
     <label for="{{id}}-answer">{{localize 'am.elite.answer'}}</label>

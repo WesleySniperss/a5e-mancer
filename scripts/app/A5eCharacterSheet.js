@@ -17,6 +17,7 @@ import { WeaponSpells } from '../utils/weaponSpells.js';
 import { ForeignMarkup } from '../utils/foreignMarkup.js';
 import { PartRolls } from '../utils/partRolls.js';
 import { ItemMove } from '../utils/itemMove.js';
+import { EliteItems } from '../utils/eliteItems.js';
 
 const MODULE_ID = 'a5e-mancer';
 
@@ -2549,9 +2550,11 @@ export class A5eCharacterSheet extends ActorSheet {
   #maneuver(item) {
     const sys = item.system;
     const { activation, dmgFull, saveDC } = this.#parseActions(item);
-    const tradition = this.#normTrad(sys.tradition ?? sys.combatTradition ?? '');
-    const degree   = sys.degree ?? sys.maneuverDegree ?? 1;
-    const exertion = sys.exertionCost ?? sys.cost ?? null;
+    // An elite's three stand together whoever they are taken from, and cost no exertion
+    const elite = EliteItems.isManeuver(item);
+    const tradition = elite ? EliteItems.heading : this.#normTrad(sys.tradition ?? sys.combatTradition ?? '');
+    const degree   = elite ? null : sys.degree ?? sys.maneuverDegree ?? 1;
+    const exertion = elite ? null : sys.exertionCost ?? sys.cost ?? null;
     const rangeVal = sys.range?.value;
     const range    = rangeVal ? `${rangeVal} ${sys.range?.units ?? 'ft'}` : null;
     return {
@@ -5033,8 +5036,11 @@ export class A5eCharacterSheet extends ActorSheet {
 
   /* ── Private helpers ──────────────────────────────── */
 
-  #actCostLabel(activation) {
-    return { action: 'A', bonus: 'B', reaction: 'R', other: '' }[activation] ?? 'A';
+  /** The letter a5e writes beside a name: none for a trait, "2L" for a legendary action that costs two */
+  #actCostLabel(action) {
+    const { type, cost } = action?.activation ?? {};
+    if (type === 'legendaryAction') return cost > 1 ? `${cost}L` : 'L';
+    return { action: 'A', bonusAction: 'B', reaction: 'R' }[type] ?? '';
   }
 
   /* a5e stores damage and attack formulas with roll-data references, so a
@@ -5203,7 +5209,7 @@ export class A5eCharacterSheet extends ActorSheet {
     if (!entries.length) {
       const activation = this.#resolveActivation({}, sys);
       return [{ actionId: 'default', itemId: item.id, name: item.name, img: item.img,
-                activation, activationLabel: this.#actCostLabel(activation),
+                activation, activationLabel: '',
                 ...this.#parseRollsFromAction({}, item) }];
     }
     return entries.map(([actionId, action]) => {
@@ -5217,7 +5223,7 @@ export class A5eCharacterSheet extends ActorSheet {
                   text here: printed as-is it showed its own <p> tags and any
                   @UUID[…] link it contained, unresolved. */
                desc: plainText(action.description || '').slice(0, 120),
-               activation, activationLabel: this.#actCostLabel(activation),
+               activation, activationLabel: this.#actCostLabel(action),
                ...this.#parseRollsFromAction(action, item) };
     });
   }
@@ -5870,6 +5876,14 @@ export class A5eNPCSheet extends A5eCharacterSheet {
        nobody. #statblock stays: it groups a monster’s actions the way the book
        does, and bringing the tab back is one line here and one in the
        generator. */
+
+    /* What is an elite's own stands under a heading of its own, in the order it was given */
+    const own = new Map(actor.items.filter(i => EliteItems.own(i)).map(i => [i.id, i])), given = (a, b) => own.get(a.id).sort - own.get(b.id).sort;
+    data.eliteHeading = EliteItems.heading;
+    data.elites = data.favorites.filter(row => own.has(row.id)).sort(given)
+      .map(row => ({ ...row, save: EliteItems.save(actor, own.get(row.id)), dmgFull: row.dmgFull?.replace(/ ([+-]) /g, '$1') }));
+    data.favorites = data.favorites.filter(row => !own.has(row.id));
+    data.maneuverGroups[data.eliteHeading]?.sort(given);
     return data;
   }
 

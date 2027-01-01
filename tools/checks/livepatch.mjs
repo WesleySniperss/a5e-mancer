@@ -218,10 +218,11 @@ try {
       from: () => ({ 'flags.a5e-mancer.exertion': { current: 3, max: 5 } }),
       to:   () => ({ 'flags.a5e-mancer.exertion.current': 2 }) },
     /* The skull (utils/elite.js): the line under the name and the XP go with it.
-       As an elite of the book, so nothing is doubled and no item is given - an
-       item is a redraw of its own. Whom it goes for is not on the sheet. */
-    { name: 'the skull pressed', redraws: 0, skipUnless: 'npc',
-      from: () => [{ 'flags.a5e-mancer.elite': { book: true } }, { 'system.details.elite': true }],
+       As an elite of the book, so nothing is doubled. Its maneuvers go with the
+       mark, all in one operation: one redraw, as for any item. Whom it goes for is
+       in one of them, and the flag alone draws nothing. */
+    { name: 'the skull pressed', redraws: 1, skipUnless: 'npc',
+      from: () => [{ 'flags.a5e-mancer.elite': { book: true, who: 'last' } }, { 'system.details.elite': true }],
       to:   () => ({ 'system.details.elite': false }) },
     { name: 'an elite of another temper', redraws: 0, skipUnless: 'npc',
       from: () => [{ 'flags.a5e-mancer.elite': { book: true, who: 'last' } }, { 'system.details.elite': true }],

@@ -177,10 +177,11 @@ export const MAGIC_MANEUVERS = [
     flavor: `Magic of a single school rings like a struck bell, and a second strike lands before the first has fallen silent. Casters who work in concert learn to layer their spells until the echoes overwhelm whatever defenses remain.`,
     effect: `When you cast a spell or cantrip that forces a saving throw, you can use this maneuver as part of casting it. A creature makes that saving throw with disadvantage if a spell or cantrip of the same school was already cast at it earlier this round.` },
 
-  { id: 'exchange', name: 'Exchange', school: 'probiy', degree: 3, cost: 3,
+  { id: 'exchange', name: 'Exchange', school: 'probiy', degree: 2, cost: 2,
     trigger: 'hitOrFail', activation: 'hit', consumesState: false,
+    range: 60,
     flavor: `Whoever steps through a breach must leave something in their place. The spell lands, the world blinks, and the mage is standing where the enemy stood, while the enemy stares at the friends the mage has just left behind.`,
-    effect: `When your spell attack hits a creature, or a creature fails its saving throw against a spell or cantrip you cast, you can use this maneuver at that moment. You and the creature swap places. This movement doesn't provoke opportunity attacks.` },
+    effect: `When your spell attack hits a creature within 60 feet of you, or a creature within 60 feet of you fails its saving throw against a spell or cantrip you cast, you can use this maneuver at that moment. The creature makes a Constitution saving throw against your spell save DC. On a failure, you and the creature swap places. This movement doesn't provoke opportunity attacks.` },
 
   /* ── Dominion ─────────────────────────────────────────── */
   { id: 'suggestion', name: 'Suggestion', school: 'vlada', degree: 1, cost: 2,

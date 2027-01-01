@@ -64,7 +64,11 @@ export const RIDERS = {
   bypass:    { who: 'foe', anyone: true, run: async (c) => { await MagicEffects.bareArmor(c); } },
   resonance: { who: 'all', fits: (c, actor) => MagicEffects.echoes(c.card, actor),
                run: async (c) => { for (const x of c.on) await MagicEffects.hinder(x.doc, c.item, MagicEffects.abilityOf(c), 'resonance'); } },
-  exchange:  { who: 'foe', run: async (c) => { await MagicEffects.swap(c); } },
+  /* Without a save and at any distance it dragged whoever a cantrip hit into the middle of the party. 60 feet is the user's number (2027-01-02) */
+  exchange:  { who: 'foe', reach: 60, save: 'con', run: (c) => {
+    const { token, actor, name } = c.on[0];
+    return { saves: [{ token, actor, name, what: 'exchange', ability: 'con', dc: MagicEffects.dcOf(c), by: c.caster.uuid, spot: token }] };
+  } },
   'soul-link': { who: 'all', least: 2, run: async (c) => {
     const link = foundry.utils.randomID();
     for (const x of c.on) await MagicEffects.mark(c, { link, with: c.on.map(o => o.doc.uuid) }, 'yoursEnd', { target: x.doc });
@@ -161,7 +165,7 @@ export class MagicEffects {
   static say(c, more = {}) {
     const data = {
       who: c.on.map(x => x.name).join(', '), by: c.caster?.name ?? '', spell: c.card?.system?.actorName ?? '',
-      dc: this.dcOf(c), ability: this.ability(this.abilityOf(c)), ...more
+      dc: this.dcOf(c), ability: this.ability(RIDERS[c.id]?.save ?? this.abilityOf(c)), ...more
     };
     return game.i18n.format(`am.magic.did.${c.id}`, Object.fromEntries(Object.entries(data).map(([k, v]) => [k, this.esc(v)])));
   }
@@ -276,6 +280,13 @@ export class MagicEffects {
     return list.filter(h => h.n > 0).map(h => ({ token: creature.token, actor: creature.actor, name: creature.name, n: h.n, type: h.type }));
   }
 
+  /** Whether a creature is that near its caster; one with no token on the scene is the table's to judge */
+  static within(caster, creature, feet) {
+    const b = MagicField.doc(creature.token) ?? MagicField.tokenOf(creature.doc ?? MagicField.actorOf(creature));
+    const a = MagicField.tokenOf(caster, b?.parent);
+    return !a || !b || a.parent !== b.parent || MagicField.feet(a, b) <= feet;
+  }
+
   /** The caster's enemies near the creature this was used on */
   static around(c, feet) {
     const near = MagicField.doc(c.on[0]?.token) ?? MagicField.tokenOf(c.on[0]?.doc);
@@ -333,21 +344,22 @@ export class MagicEffects {
     await card.update({ rolls, 'system.rollData': data });
   }
 
-  /** Exchange: the two stand in each other's place */
+  /** Exchange: the two stand in each other's place. True when they do */
   static async swap(c) {
     const b = MagicField.doc(c.on[0].token) ?? MagicField.tokenOf(c.on[0].doc);
     const a = MagicField.tokenOf(c.caster, b?.parent);
     if (!a || !b || a === b || a.parent !== b.parent) {
       ui.notifications.warn(game.i18n.localize('am.magic.no-tokens'));
-      return;
+      return false;
     }
     if (!a.isOwner || !b.isOwner) {
       ui.notifications.warn(game.i18n.format('am.spellConditions.noGM', { names: b.name }));
-      return;
+      return false;
     }
     const spot = (t) => ({ x: t.x, y: t.y, elevation: t.elevation, ...(t.level === undefined ? {} : { level: t.level }), action: 'displace' });
     await a.parent.updateEmbeddedDocuments('Token', [{ _id: a.id }, { _id: b.id }],
       { movement: { [a.id]: { waypoints: [spot(b)] }, [b.id]: { waypoints: [spot(a)] } } });
+    return true;
   }
 
   /** Bypass: the armor class without the shield, for the GM */
@@ -503,7 +515,7 @@ export class MagicEffects {
     const heard = (what, act) => (...args) => { act(...args)?.catch?.(err => AM.log(1, `Magic maneuvers, ${what}:`, err)); };
     Hooks.on('createChatMessage', heard('a card', (message) => this.#onCard(message)));
     Hooks.on('combatTurnChange', heard('a turn', (combat, previous, current) => this.#onTurn(combat, current)));
-    Hooks.on('moveToken', heard('a move', (token, movement, operation) => (operation?.a5eMancer?.forced ? null : this.#onMove(token, movement))));
+    Hooks.on('moveToken', heard('a move', (token, movement, { a5eMancer: how } = {}) => (how?.forced && !how.own?.includes(token.id) ? null : this.#onMove(token, movement))));
     Hooks.on('deleteActiveEffect', heard('an effect ending', (effect, options) => (options?.amMagic ? null : this.#onEffectGone(effect))));
   }
 
@@ -555,6 +567,14 @@ export class MagicEffects {
       if (passed) await this.unmark(actor, [effect]);
       else if (step !== mark.die) await effect.update({ 'system.changes': this.venom(step), [`flags.${AM.ID}.${MARK}.die`]: step });
       await this.note(actor, this.#line(effect.name, game.i18n.format(passed ? 'am.magic.venom-out' : 'am.magic.venom-in', { ...words, die: VENOM[step] })));
+    } else if (save.kind === 'magic' && save.what === 'exchange') {
+      /* One save for one use: a second failure would put the two back */
+      const note = game.messages.get(save.note), saves = note?.flags?.[AM.ID]?.magic?.saves ?? [], caster = MagicField.doc(save.by);
+      if (!caster || saves[save.i]?.done !== undefined) return;
+      if (note) await note.update({ [`flags.${AM.ID}.magic.saves`]: saves.map((s, k) => (k === save.i ? { ...s, done: total } : s)) });
+      if (!passed && !(await this.swap({ caster, on: [{ token: save.spot, doc: actor }] }))) return;
+      await this.note(caster, this.#line(this.known(caster, 'exchange')?.name ?? 'Exchange',
+        game.i18n.format(passed ? 'am.magic.stays' : 'am.magic.traded', { ...words, by: this.esc(caster.name) })));
     } else if (save.kind === 'prompt' && passed && save.messageId && !save.bounced) {
       await this.#ricochet(actor, save);
     }

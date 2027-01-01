@@ -1,8 +1,8 @@
 import { AM } from '../am.js';
-import { ELITE_PICTURE, KINDS, kindOf } from '../data/eliteKinds.js';
 import { CardLook } from './cardLook.js';
 import { Elite } from './elite.js';
 import { EliteBlow } from './eliteBlow.js';
+import { EliteItems } from './eliteItems.js';
 import { EliteTurns } from './eliteTurns.js';
 import { FallBack } from './fallBack.js';
 import { MagicDamage } from './magicDamage.js';
@@ -13,13 +13,14 @@ import { MagicField } from './magicField.js';
  *
  * One rule to a creature, said aloud, and every one of them is something the
  * heroes themselves do: who hurt it last, who hurt it the most, who stands
- * alone, who moved the most. The ability it has got ready for its second turn
- * (EliteActs) hangs over that hero and swings to another as soon as the answer
- * changes. The creature bears no counter and no condition, and whom the rest of
- * its attacks are for is the GM's to say.
+ * alone, who moved the most. It stands on its sheet as a trait (EliteItems), to be
+ * shown to the table like any other. The ability it has got ready (EliteActs) hangs
+ * over that hero and swings to another as soon as the answer changes. The creature
+ * bears no counter and no condition, and whom the rest of its attacks are for is the
+ * GM's to say.
  *
  * What the rule needs to remember is kept on the creature's combatant, so it is
- * gone with the encounter. "Its last turn" is either of its two:
+ * gone with the encounter. "Its last turn" is either of its two, if it has two:
  *   last   the token that hurt it last
  *   hurt   [[token, damage]] since the end of its last turn
  *   ran    [[token, feet]] since the end of its last turn
@@ -33,7 +34,7 @@ import { MagicField } from './magicField.js';
  */
 export class EliteTemper {
 
-  static WHO = ['last', 'most', 'alone', 'moved'];
+  static WHO = Elite.WHO;
   static FLAG = 'temper';
   static CARD = 'eliteStrike';
 
@@ -62,25 +63,18 @@ export class EliteTemper {
 
   /* ── what an elite is ────────────────────────────────────── */
 
-  /** Of the fifteen kinds, the one chosen for it, or the one its creature type says */
-  static kind(actor) {
-    const id = Elite.of(actor)?.kind;
-    return KINDS[id] ? id : kindOf(actor);
-  }
+  /** The abilities it has: those on its sheet */
+  static deeds(actor) { return Elite.of(actor) ? EliteItems.deeds(actor) : []; }
 
-  static deeds(actor) {
-    return KINDS[this.kind(actor)].deeds;
-  }
-
-  /** The ability it has got ready for its second turn, or null */
+  /** The ability it has got ready for its second turn, or for a legendary action; or null */
   static ready(first) {
     const { id, done } = first?.flags?.[AM.ID]?.act ?? {};
-    return id && !done && EliteTurns.way(first.actor) === 'acts' && this.deeds(first.actor).includes(id) ? id : null;
+    return id && !done && EliteTurns.tells(first.actor) && this.deeds(first.actor).includes(id) ? id : null;
   }
 
   /** Does anything of it hang on the heroes? */
   static #minds(actor) {
-    return this.WHO.includes(Elite.of(actor)?.who) || EliteTurns.way(actor) === 'acts';
+    return this.WHO.includes(Elite.of(actor)?.who) || this.deeds(actor).length > 0;
   }
 
   /** An elite of a running encounter that goes for somebody: { combat, combatant, token, actor, elite, kept }; null for anyone else, and for its second turn. `down`: also when it has fallen */
@@ -150,7 +144,9 @@ export class EliteTemper {
     if (!hp || 'items' in changes || changes.system.details?.elite !== undefined || !actor.system.details?.elite || !this.#minds(actor)) return;
     const now = actor._source.system.attributes.hp, sum = (o) => (Number(o.value ?? now.value) || 0) + (Number(o.temp ?? now.temp) || 0);
     const n = sum(now) - sum(hp);
-    if (n > 0) foundry.utils.setProperty(options, 'a5eMancer.hurt', { n, by: MagicDamage.clicked?.system?.actorId ?? null });
+    /* A magic maneuver's note is no card of a5e's: its caster is in our flag */
+    const card = MagicDamage.clicked;
+    if (n > 0) foundry.utils.setProperty(options, 'a5eMancer.hurt', { n, by: card?.system?.actorId ?? card?.flags?.[AM.ID]?.magic?.caster ?? null });
   }
 
   static #wounded(actor, { n, by }) {
@@ -171,7 +167,7 @@ export class EliteTemper {
     if (!(feet > 0)) return;
     const n = Math.round(feet);
     for (const { combat, combatant, actor, elite } of this.elites()) {
-      const deeds = EliteTurns.way(actor) === 'acts' ? this.deeds(actor) : [];
+      const deeds = this.deeds(actor);
       const ran = elite.who === 'moved', went = deeds.includes('motion'), own = deeds.includes('roots') && combat.combatant?.tokenId === token.id;
       if (ran || went || own) this.#keep(combatant, (e) => this.heroes(e).includes(token) ? {
         ...(ran ? { ran: this.#add(e.kept.ran, token.id, n) } : {}),
@@ -195,7 +191,9 @@ export class EliteTemper {
     if (!combat.started || before === now) return;
     for (const e of this.elites([combat])) {
       if (e.combatant === before) {
-        await this.#keep(before, ({ kept }) => kept.hurt?.length || kept.ran?.length || kept.first ? { hurt: [], ran: [], first: null, answered: false } : null);
+        /* With one turn alone, that is the one everything is counted from */
+        const went = !EliteTurns.secondOf(before);
+        await this.#keep(before, ({ kept }) => kept.hurt?.length || kept.ran?.length || kept.first || (went && kept.went?.length) ? { hurt: [], ran: [], first: null, answered: false, ...(went ? { went: [] } : {}) } : null);
       } else if (EliteTurns.firstOf(before) === e.combatant) {
         await this.#keep(e.combatant, ({ kept }) => kept.hurt?.length || kept.ran?.length || kept.went?.length ? { hurt: [], ran: [], went: [] } : null);
       } else if (e.elite.answer) {
@@ -204,7 +202,7 @@ export class EliteTemper {
         await this.#keep(e.combatant, (again) => { hero = this.answers(again); return hero ? { answered: true } : null; });
         if (hero) await this.#offer(this.read(e.combatant), hero);
       }
-      if (now?.token && EliteTurns.way(e.actor) === 'acts' && this.deeds(e.actor).includes('roots')) {
+      if (now?.token && this.deeds(e.actor).includes('roots')) {
         await this.#keep(e.combatant, (again) => this.heroes(again).includes(now.token) ? { own: [...new Map(again.kept.own ?? []).set(now.tokenId, 0)] } : null);
       }
     }
@@ -251,24 +249,5 @@ export class EliteTemper {
   static goes(actor) {
     const who = Elite.of(actor)?.who;
     return this.#say(`goes.${this.WHO.includes(who) ? who : 'near'}`);
-  }
-
-  /** What the players are told: whom it goes for, and what its second turn is for */
-  static rule(actor, name = actor?.token?.name ?? actor?.prototypeToken?.name ?? actor?.name ?? '') {
-    const elite = Elite.of(actor), way = EliteTurns.way(actor), out = [];
-    if (this.WHO.includes(elite?.who)) out.push(this.#say(`rule.${elite.who}`, { name }));
-    if (way === 'acts') out.push(this.#say('rule.acts', { name, deeds: this.deeds(actor).map(id => game.i18n.localize(`am.deed.${id}.name`)).join(', ') }));
-    if (way === 'twice') out.push(this.#say('rule.twice', { name }));
-    if (elite?.answer) out.push(this.#say('rule.answer', { name }));
-    return out.join(' ');
-  }
-
-  static async tell(actor) {
-    const rule = this.rule(actor);
-    if (!rule) return null;
-    return ChatMessage.create({
-      content: CardLook.body({ img: ELITE_PICTURE, title: this.#say('told'), text: FallBack.esc(rule) }),
-      speaker: ChatMessage.getSpeaker({ actor }), style: CONST.CHAT_MESSAGE_STYLES.OTHER
-    });
   }
 }

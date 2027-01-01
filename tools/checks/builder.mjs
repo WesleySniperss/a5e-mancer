@@ -144,7 +144,7 @@ try {
     const made = await T.create('Druid'); const a = made[0]; const sys = a.system; const seen = {}; for (const i of a.items) { const k = i.type + ' ' + i.name + '@' + (i.system.containerId ?? ''); seen[k] = (seen[k] ?? 0) + 1; }
     const lists = ['languages', 'tools', 'weapons', 'armor', 'traditions'].filter(k => { const l = [...(sys.proficiencies[k] ?? [])]; return new Set(l).size !== l.length; });
     Object.assign(out, { made: made.length, picked: picks.map(k => !!sys.skills[k]?.proficient || [...sys.proficiencies.tools].includes(k)), items: Object.keys(seen).filter(k => seen[k] > 1), lists,
-      gold: [gold, sys.currency.gp], hp: [sys.attributes.hp.value, sys.attributes.hp.max], spells: [spells, a.items.filter(i => i.type === 'spell').length],
+      gold: [gold, sys.currency.gp], hp: [sys.attributes.hp.value, sys.attributes.hp.max], slots: [sys.spellResources.slots[1].current, sys.spellResources.slots[1].max], spells: [spells, a.items.filter(i => i.type === 'spell').length],
       torches: a.items.filter(i => /^torch/i.test(i.name)).map(i => i.system.quantity) }); return out;`);
   check(twice.labels.length === 2 && twice.survival === true, 'Survival and the herbalism kit from two sides: another of each is offered', twice);
   check(twice.pending.length === 0, 'the dice fill every open choice', twice.pending);
@@ -153,6 +153,7 @@ try {
   check(!twice.items.length && !twice.lists.length, 'no item, spell or proficiency is on the character twice', [twice.items, twice.lists]);
   check(twice.gold[0] === twice.gold[1], 'the gold is what the builder said', twice.gold);
   check(twice.hp[0] === twice.hp[1], 'it starts with full hit points', twice.hp);
+  check(twice.slots[1] > 0 && twice.slots[0] === twice.slots[1], 'and with its spell slots there to use', twice.slots);
   check(twice.spells[1] >= twice.spells[0], 'every spell chosen is on the sheet', twice.spells);
   check(twice.torches.every(n => n > 1), "a pack's torches come ten, not one", twice.torches);
 
@@ -162,9 +163,10 @@ try {
     out.chosen = AM.creationManeuvers.traditions; await T.pick('heritage', 'Human'); await T.go('heritage'); T.qq('[data-tab="heritage"] .am-card').find(c => c.dataset.name === 'Wild Talent')?.click(); await T.wait(900); await T.idle();
     await T.random(); out.kept = AM.creationManeuvers.traditions; out.gift = Object.values(AM.itemGrants.heritage.choices).flat().length; out.asked = (AM.builderSpellChoices ?? []).filter(c => /Wild Talent/.test(c.source)).length   // by a5e 1.5.6's own grant, or by us before it had one
       + [...AM.itemGrants.heritage.grants, ...AM.itemGrants.heritage.features].filter(g => g.source === 'Wild Talent' && g.options?.length).length;
-    const a = (await T.create('Fighter'))[0]; out.got = [...a.system.proficiencies.traditions]; out.tele = a.items.filter(i => i.type === 'spell' && /^(telekinesis|telepathy)/i.test(i.name)).map(i => i.name + ' ' + i.system.level); return out;`);
+    const a = (await T.create('Fighter'))[0]; out.got = [...a.system.proficiencies.traditions]; out.exertion = [a.system.attributes.exertion.current, a.system.attributes.exertion.max]; out.tele = a.items.filter(i => i.type === 'spell' && /^(telekinesis|telepathy)/i.test(i.name)).map(i => i.name + ' ' + i.system.level); return out;`);
   check(!fighter.asks.some(n => /tradition/i.test(n)), 'the class step leaves the traditions to the Maneuvers step', fighter.asks);
   check([...fighter.kept].sort().join() === [...fighter.chosen].sort().join() && [...fighter.got].sort().join() === [...fighter.chosen].sort().join() && fighter.got.length === 2, 'two traditions chosen, two on the character, the dice change neither', fighter);
+  check(fighter.exertion[1] > 0 && fighter.exertion[0] === fighter.exertion[1], 'its exertion pool is full', fighter.exertion);
   check(fighter.asked === 1 && fighter.tele.length === 1 && fighter.tele[0].endsWith(' 0'), "Wild Talent is asked once and gives one power", fighter);
 
   console.log('\nthe gold');

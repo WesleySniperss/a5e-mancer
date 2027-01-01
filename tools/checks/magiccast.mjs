@@ -14,7 +14,7 @@
  *     bursts, Thunder makes a spoken spell ask for a save, Stay hurts a creature
  *     that moves, Forewarning spoils one attack, Soul Link shares damage;
  *   - the new Poison (d4, d6, d8, saved out of at its own turn) and Cleansing
- *     (a round for each healing die); Exchange; Fire, Lightning, Pressure, Peak,
+ *     (a round for each healing die); Exchange (60 feet, one save); Fire, Lightning, Pressure, Peak,
  *     Open Hand, Resonance, Recall, Residue; what Foresight whispers and to whom;
  *   - reactions come by themselves to the player: Harvest, Ricochet, Riposte,
  *     Countercast, Steadfast with its end;
@@ -118,6 +118,9 @@ try {
     for (const s of game.scenes.filter(s => s.name === 'AM magic field check')) await s.delete();
     for (const a of game.actors.filter(a => /^AM (Caster|Ally|Foe|student) check$/.test(a.name))) await a.delete();
     if (game.settings.get(M, 'magicOffers') !== true) await game.settings.set(M, 'magicOffers', true);
+    /* A GM's first visit after a change of the catalogue rebuilds the compendium, which takes some seconds */
+    const { MagicManeuverPack } = await import('/modules/a5e-mancer/scripts/utils/magicManeuverPack.js');
+    for (let t = 0; t < 80 && !(game.settings.get(M, 'magicManeuverPackVersion') === MagicManeuverPack.VERSION && MagicManeuverPack.pack?.index.size >= 35); t++) await new Promise(r => setTimeout(r, 500));
     const pack = game.packs.get('world.a5e-mancer-magic-maneuvers');
     if (!pack || pack.index.size < 35) throw new Error('the magic maneuver compendium is not ready: ' + pack?.index.size);
     const known = (await pack.getDocuments()).filter(d => d.type === 'maneuver').map(d => d.toObject());
@@ -268,9 +271,39 @@ try {
   await pv(`return mc.press(${J(dart.id)}, 'Stay');`);
   const stay = await ev(`await mc.until(() => mc.fx('A').length); const n0 = mc.note('magic').id; await mc.scene.updateEmbeddedDocuments('Token', [{ _id: mc.token('A').id }], { movement: { [mc.token('A').id]: { waypoints: [{ x: 700, y: 700, action: 'displace' }] } } }); await mc.wait(900); const kept = mc.fx('A').length; await mc.token('A').update({ x: 700, y: 500 }); await mc.waitSaid(/A moved/); const n = mc.note('magic'); return { kept, chips: n.chips, left: mc.fx('A') };`);
   check(stay.kept === 1 && J(stay.chips) === '["A: 4 force","½"]' && !stay.left.length, 'Stay: moved by another it holds; on its first own move, half of the 8 again', J(stay));
-  const swap = await cast('Dart', ['D'], 'Exchange');
-  const stood = await ev(`await mc.until(() => mc.token('Caster').x === 1600, 5000); const at = ['Caster', 'D'].map(n => mc.token(n).x / 100); await mc.scene.updateEmbeddedDocuments('Token', [{ _id: mc.token('Caster').id, x: 200 }, { _id: mc.token('D').id, x: 1600 }], { animate: false }); await mc.wait(500); return at;`);
-  check(J(stood) === '[16,2]', 'Exchange: a player and a creature of the GM\'s in each other\'s place', J([stood, swap.note]));
+  /* A save, and no farther than 60 feet: "the exchange sounds overpowered too, it needs a nerf, a save at least", and of 30 feet: "farther is fine, make it 60" (2027-01-02) */
+  const near = await cast('Dart', ['C']);
+  check(near.chips.some(c => /^Exchange 2$/.test(c)), 'Exchange: offered for a creature 40 feet away', J(near.chips));
+  const far = await cast('Dart', ['D']);
+  check(!far.chips.some(c => /^Exchange/.test(c)) && far.chips.some(c => /^Stay/.test(c)), 'Exchange: not offered for a creature 70 feet away', J(far.chips));
+  const trade = async (who, d) => { await reset(); const id = (await cast('Dart', [who], 'Exchange')).id, mine = await pv(`await mc.wait(300); return mc.chips(mc.note('magic').id);`);
+    return { mine, ...await ev(`const end = /swap places \\(|stays where it is/, was = mc.said(end), n = await mc.until(() => { const x = mc.note('magic'); return x?.chips.length && /^Exchange/.test(x.text) ? x : null; }, 6000); if (!n) return { none: mc.note('magic') };
+      const at = () => ['Caster', '${who}'].map(k => mc.token(k)._source.x / 100), out = { text: n.text, chips: n.chips, left: mc.ex(), before: at() };
+      await mc.d20(${d}, async () => { mc.button(n.id, '${who}:').click(); await mc.until(() => mc.said(end) !== was, 8000); }); await mc.wait(500);
+      return { ...out, after: at(), again: !!mc.button(n.id, '${who}:'), done: mc.chips(n.id), said: mc.said(end) };`) }; };
+  const held = await trade('A', 20);
+  check(J(held.chips) === '["A: Constitution save, DC 14"]' && held.left === 28 && J(held.before) === '[2,7]' && !held.mine.length, 'Exchange: 2 exertion, and the creature has a Constitution save, which is the GM\'s to roll', J(held));
+  check(J(held.after) === '[2,7]' && /A stays where it is/.test(held.said) && !held.again && /against DC 14/.test(held.done[0] ?? ''), 'a success: nobody moves, and there is no second save', J(held));
+  const swap = await trade('A', 1);
+  check(J(swap.after) === '[7,2]' && /swap places/.test(swap.said) && !swap.again, 'a failure: a player and a creature of the GM\'s in each other\'s place', J(swap));
+  await ev(`await mc.scene.updateEmbeddedDocuments('Token', [{ _id: mc.token('Caster').id, x: 200 }, { _id: mc.token('A').id, x: 700 }], { animate: false }); await mc.wait(500); return 1;`);
+
+  /* The elites (2.99.18) move tokens themselves: one that runs has moved, and what Stay then deals is the caster's doing */
+  await reset();
+  await ev(`const { EliteItems } = await import('/modules/a5e-mancer/scripts/utils/eliteItems.js'); mc.EliteItems = EliteItems; const a = mc.actor('A'); mc.stood = { x: mc.token('A')._source.x, y: mc.token('A')._source.y };
+    mc.first = () => game.combats.find(c => c.scene?.id === mc.scene.id).combatants.find(c => c.tokenId === mc.token('A').id && !c.flags?.[mc.M]?.second);
+    await a.update({ 'system.details.elite': true }); await mc.until(() => EliteItems.deeds(mc.actor('A')).length === 3, 9000);
+    await mc.actor('A').update({ ['flags.' + mc.M + '.elite']: { kind: 'beast', who: 'most' } }); await EliteItems.sync(mc.actor('A'), 'kind'); await mc.until(() => EliteItems.item(mc.actor('A'), 'run'), 6000); await mc.to('Caster'); return true;`);
+  const jab = await cast('Dart', ['A']); await ev(`return mc.hurt(${J(jab.id)}, 'A');`);
+  await pv(`return mc.press(${J(jab.id)}, 'Stay');`);
+  const ran = await ev(`await mc.until(() => mc.fx('A').length); await mc.to('A'); const sum = () => Object.fromEntries(mc.first().flags[mc.M]?.temper?.hurt ?? [])[mc.token('Caster').id] ?? 0, was = sum(), x = mc.token('A')._source.x, n0 = mc.note('magic')?.id, hp = mc.hp('A');
+    const run = mc.EliteItems.item(mc.actor('A'), 'run'); await run.activate([...run.actions.keys()][0], { skipRollDialog: true }); await mc.until(() => mc.note('magic')?.id !== n0, 6000); await mc.wait(300); const note = mc.note('magic');
+    if (note?.id !== n0) { mc.button(note.id, 'A: 4 force')?.click(); await mc.until(() => mc.hp('A') !== hp, 4000); await mc.wait(500); }
+    const out = { went: Math.abs(mc.token('A')._source.x - x) > 0, chips: note?.chips, text: note?.text, took: hp - mc.hp('A'), his: sum() - was, left: mc.fx('A') };
+    await mc.actor('A').update({ 'system.details.elite': false }); await mc.until(() => !mc.EliteItems.deeds(mc.actor('A')).length, 6000); await mc.scene.updateEmbeddedDocuments('Token', [{ _id: mc.token('A').id, ...mc.stood }], { animate: false }); await mc.to('Caster'); return out;`);
+  check(ran.went && ran.took === 4 && !ran.left.length && /A moved/.test(ran.text ?? ''), 'Stay on an elite: the run of its own maneuver opens the wound', J(ran));
+  check(ran.his === 4, 'and the elite puts that damage down to the caster, in its own turn too', J(ran));
+  await reset();
 
   const link = await cast('Blast', ['A', 'B', 'C'], 'Soul Link');
   const shared = await ev(`await mc.until(() => mc.fx('C').length); const was = ['A', 'B', 'C', 'D'].map(mc.hp); await mc.aim('A'); const x = await mc.use('Ally', 'Axe'); await mc.hurt(x, 'A'); await mc.until(() => mc.hp('C') !== was[2], 4000); await mc.wait(300); return ['A', 'B', 'C', 'D'].map((n, i) => was[i] - mc.hp(n));`);

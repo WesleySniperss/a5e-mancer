@@ -14,9 +14,11 @@ import { FallBack } from './fallBack.js';
  *     half left gets half of its hit points back on top of that (asked
  *     2026-12-29), be it down already: an enemy that rises as an elite in the
  *     middle of the fight;
- *   - a second turn in the round, with one of three abilities of its kind
- *     (EliteTurns, EliteActs; asked 2026-12-30). Or, if the GM would rather,
- *     what the book gives an elite instead: half as much damage again, or twice
+ *   - three abilities of its kind, on its sheet like any other of its features
+ *     (EliteItems), and a second turn in the round to use one of them on
+ *     (EliteTurns, EliteActs; asked 2026-12-30). A legendary creature has them as
+ *     legendary actions instead. Or, if the GM would rather, what the book gives
+ *     an elite in place of the second turn: half as much damage again, or twice
  *     the damage once bloodied. One of these and not two, as in the book;
  *   - Elite Recovery, from a5e's own compendium.
  * It hangs on the mark and not on a button, so it is the same from a5e's sheet,
@@ -26,8 +28,9 @@ import { FallBack } from './fallBack.js';
  * A monster that is elite in the book comes with the mark and is not doubled:
  * only turning it on here does that. Turned off, it is remembered as the
  * book's (`book`), so that turned on again it is not doubled then either. It
- * goes for somebody like any other, and fights as it is printed until the GM
- * gives it a second turn.
+ * goes for somebody and has its three abilities like any other, to use in place
+ * of its attacks: its strength is in its figures already, and a second turn is
+ * the GM's to give.
  *
  * The damage is worked out as the dice are rolled, on a5e's own damage roll, so
  * no formula on the monster is rewritten and every way of attacking has it.
@@ -39,6 +42,8 @@ export class Elite {
 
   static FLAG = 'elite';
   static ITEM = 'eliteItem';
+  /** Whom one may go for (EliteTemper) */
+  static WHO = ['last', 'most', 'alone', 'moved'];
   /** Marks the roll data of an elite: how many times its damage */
   static TIMES = 'amElite';
 
@@ -46,7 +51,7 @@ export class Elite {
     try { return game.settings.get(AM.ID, 'eliteRule') !== false; } catch { return true; }
   }
 
-  /** What this module keeps on an elite: { hp, healed, kind, who, strike: how it fights (EliteTurns.way), answer, look, book }; null for a creature it has nothing to do with, and for all of them with the rule off. `hp` is there when it was made elite here */
+  /** What this module keeps on an elite: { hp, healed, kind, who, strike: how it fights (EliteTurns.way), answer, look, book, given: whether its abilities were put on its sheet }; null for a creature it has nothing to do with, and for all of them with the rule off. `hp` is there when it was made elite here */
   static of(actor) {
     const kept = actor?.system?.details?.elite && actor.flags?.[AM.ID]?.[this.FLAG];
     return kept && this.on ? kept : null;
@@ -117,13 +122,14 @@ export class Elite {
     const flag = `flags.${AM.ID}.${this.FLAG}`, { base, value, extra } = this.#points(actor, changes), whole = base + extra, hurt = value < whole / 2;
     if (actor.flags?.[AM.ID]?.[this.FLAG]?.book) {
       const now = value + Math.floor(whole / 2);
-      return hurt ? { [`${HP}.value`]: now, [`${flag}.healed`]: { was: value, now } } : null;
+      return { [`${flag}.given`]: true, ...(hurt ? { [`${HP}.value`]: now, [`${flag}.healed`]: { was: value, now } } : {}) };
     }
     const set = 2 * base + extra; // twice the whole, and the bonuses come on top once more
     const now = 2 * value + (hurt ? whole : 0); // half of what it can have now is all it could have before
     return {
       [`${HP}.baseMax`]: set, [`${HP}.value`]: now,
-      [flag]: { hp: { base, set }, ...(hurt ? { healed: { was: value, now } } : {}), answer: false, ...this.propose(actor) }
+      /* Written with the mark itself, so that nobody else begins to give it the same */
+      [flag]: { hp: { base, set }, ...(hurt ? { healed: { was: value, now } } : {}), answer: false, given: true, ...this.propose(actor) }
     };
   }
 
@@ -131,26 +137,26 @@ export class Elite {
     const flag = `flags.${AM.ID}.${this.FLAG}`, was = actor.flags?.[AM.ID]?.[this.FLAG], { base: now, value, extra } = this.#points(actor, changes);
     /* Healed as it turned and not touched since: it gets back what it had */
     const had = was?.healed && value === was.healed.now ? was.healed.was : null;
-    if (!was?.hp) return { [`${flag}.book`]: true, ...(was?.healed ? { [`${flag}.healed`]: null } : {}), ...(had === null ? {} : { [`${HP}.value`]: had }) };
+    if (!was?.hp) return { [`${flag}.book`]: true, [`${flag}.given`]: false, ...(was?.healed ? { [`${flag}.healed`]: null } : {}), ...(had === null ? {} : { [`${HP}.value`]: had }) };
     const base = now === was.hp.set ? was.hp.base : Math.max(1, Math.round(now / 2)); // set anew by hand meanwhile
     const left = Math.round(value * (base + extra) / Math.max(1, now + extra));
     /* null and not "-=": a token's copy cannot leave out what its actor has */
     return { [flag]: null, [`${HP}.baseMax`]: base, [`${HP}.value`]: had ?? (value > 0 ? Math.max(1, left) : value) };
   }
 
-  /** What a creature just made elite starts with, by its kind. One of the book has its own attacks for that, a legendary one its own turns */
+  /** What a creature just made elite starts with, by its kind. A legendary one has turns of its own to use its abilities on, one of the book its figures instead of a second turn */
   static propose(actor, book = false) {
     const kind = kindOf(actor);
-    return { kind, who: KINDS[kind].who, strike: book || this.legendary(actor) ? '' : 'acts' };
+    return { kind, who: KINDS[kind].who, strike: this.legendary(actor) ? 'legendary' : book ? '' : 'acts' };
   }
 
   /** Does it act out of turn already, by legendary actions of its own? */
   static legendary(actor) {
-    return actor.items.some(i => Object.values(i._source.system?.actions ?? {}).some(a => a?.activation?.type === 'legendaryAction'));
+    return actor.items.some(i => !i.flags?.[AM.ID]?.[this.ITEM] && Object.values(i._source.system?.actions ?? {}).some(a => a?.activation?.type === 'legendaryAction'));
   }
 
-  /** (actor, elite) => void, on the client that pressed the skull, once the rest is done */
-  static onTurned = null;
+  /** (actor) => Promise: puts on its sheet what an elite has there; filled in by EliteItems */
+  static give = null;
 
   /* ── what goes with them ─────────────────────────────────── */
 
@@ -158,23 +164,18 @@ export class Elite {
   static async #after(actor, elite, kept) {
     if (!game.user.isGM || (elite && !this.on) || !!actor.system.details?.elite !== elite) return;
     if (elite && kept?.healed?.was <= 0) await this.#stand(actor);
-    if (elite && !kept?.hp) {
-      await this.adopt(actor);
-      return void await this.onTurned?.(actor, elite);
-    }
+    if (elite && !kept?.hp) await this.adopt(actor);
+    if (elite) await this.give?.(actor);
+    else await this.takeItems(actor);
     if (!elite && kept?.book) {
       /* Ordinary in the book, and marked before the mark did anything: the next press doubles it like any other */
       const from = actor._stats?.compendiumSource, printed = from ? await fromUuid(from).catch(() => null) : null;
       if (printed?.system?.details?.elite === false) await actor.update({ [`flags.${AM.ID}.${this.FLAG}`]: null });
-      return void await this.onTurned?.(actor, elite);
     }
-    if (elite) await this.#give(actor);
-    else await this.takeItems(actor);
     if (!actor.isToken && !actor.pack && this.#carried.get(actor) !== elite) {
       await this.#tokens(actor, elite, kept);
       this.#carried.set(actor, elite);
     }
-    await this.onTurned?.(actor, elite);
   }
 
   /** It was down, and is not: a5e takes its own mark of that off, the encounter's is taken off here */
@@ -185,10 +186,10 @@ export class Elite {
     for (const combat of game.combats) for (const c of combat.getCombatantsByActor(actor)) if (c.defeated) await c.update({ defeated: false });
   }
 
-  /** An elite of the book gets nothing added, only whom it goes for. Once: after that it is the GM's */
+  /** An elite of the book has nothing of its own changed: only whom it goes for is chosen. Once: after that it is the GM's */
   static async adopt(actor) {
     if (!this.on || !game.user.isGM || !actor?.system?.details?.elite || actor.flags?.[AM.ID]?.[this.FLAG]?.who !== undefined) return;
-    await actor.update({ [`flags.${AM.ID}.${this.FLAG}`]: { book: true, answer: false, ...this.propose(actor, true) } });
+    await actor.update({ [`flags.${AM.ID}.${this.FLAG}`]: { book: true, answer: false, given: true, ...this.propose(actor, true) } });
   }
 
   /** Items this module gave the creature as an elite */
@@ -202,20 +203,16 @@ export class Elite {
     return this.takeItems(actor, i => ['sweep', 'leap', 'share'].includes(i.flags[AM.ID][this.ITEM]));
   }
 
-  static async #give(actor) {
-    const recovery = await this.#recovery(actor);
-    if (recovery) await actor.createEmbeddedDocuments('Item', [recovery]);
-  }
-
-  static async #recovery(actor) {
-    if (actor.items.some(i => /^elite recovery\b/i.test(i.name))) return null;
+  /** Elite Recovery for one made elite here, unless it has that */
+  static async recovery(actor) {
+    if (!this.of(actor)?.hp || actor.items.some(i => /^elite recovery\b/i.test(i.name))) return null;
     const own = (await fromUuid(RECOVERY).catch(() => null))?.toObject() ?? { name: 'Elite Recovery', type: 'feature', img: 'icons/magic/fire/flame-burning-fist-strike.webp', system: {} };
     delete own._id;
     const id = foundry.utils.randomID();
     foundry.utils.mergeObject(own, { system: {
       description: `<p>${game.i18n.localize('am.elite.recovery')}</p>`,
       /* a5e's entry says only while bloodied; the template has no such limit */
-      requiresBloodied: false, uses: { value: 0, max: '', per: '' },
+      requiresBloodied: false, favorite: true, uses: { value: 0, max: '', per: '' },
       actions: { [id]: { name: own.name, img: own.img, activation: { type: 'bonusAction', cost: 1 }, target: { type: 'self' }, ranges: { [foundry.utils.randomID()]: { range: 'self' } } } }
     }, flags: { [AM.ID]: { [this.ITEM]: 'recovery' } } });
     return own;
@@ -225,7 +222,8 @@ export class Elite {
    * The creature's tokens on the maps follow it by themselves, but for what
    * they have of their own: hit points a5e rolled for one, or wounds. Those that
    * have fallen stay down, else a whole field of them would rise at one press. A
-   * token whose skull was pressed itself goes its own way.
+   * token whose skull was pressed itself goes its own way, and keeps the abilities
+   * it has, or has not, whatever its monster was given.
    */
   static async #tokens(actor, elite, kept) {
     for (const token of actor.getDependentTokens?.({ linked: false }) ?? []) {
@@ -236,9 +234,19 @@ export class Elite {
 
   static #carried = new WeakMap(); // a sidebar's monster => whether its tokens are an elite's by now: pressed twice in a hurry it may have turned back before they were reached
 
+  /** Of what a token whose skull was pressed itself has from its monster, only that stays which it has not of its own */
+  static async #settle(actor) {
+    const what = (i) => `${i.flags[AM.ID][this.ITEM]}|${i.flags[AM.ID].deed ?? ''}`, own = new Set((actor.token._source.delta?.items ?? []).map(i => i._id));
+    const all = actor.items.filter(i => i.flags?.[AM.ID]?.[this.ITEM]), mine = new Set(all.filter(i => own.has(i.id)).map(what));
+    const ids = all.filter(i => !own.has(i.id) && (!actor.system.details.elite || mine.has(what(i)))).map(i => i.id);
+    if (ids.length) await actor.deleteEmbeddedDocuments('Item', ids);
+  }
+
   static async #carry(token, elite, kept) {
     const has = (key) => typeof hp[key] === 'number', own = token._source.delta?.system, hp = own?.attributes?.hp ?? {}, copy = token.actor;
-    if (!copy || typeof own?.details?.elite === 'boolean' || (!has('value') && !has('baseMax'))) return;
+    if (copy && typeof own?.details?.elite === 'boolean') return this.#settle(copy);
+    /* The figures of one of the book are not touched, its tokens' neither */
+    if (!copy || (elite ? !kept?.hp : kept?.book) || (!has('value') && !has('baseMax'))) return;
     const flag = `flags.${AM.ID}.${this.FLAG}`, mine = token._source.delta.flags?.[AM.ID]?.[this.FLAG], changes = {};
     if (elite) {
       const all = copy.system.attributes.hp, whole = (has('baseMax') ? hp.baseMax : kept.hp.base) + all.max - all.baseMax;

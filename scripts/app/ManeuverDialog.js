@@ -1,5 +1,5 @@
 import { AM } from '../am.js';
-import { ManeuverService, getTraditions, traditionAllowed, traditionLoreHtml } from '../utils/maneuverService.js';
+import { ManeuverService, getTraditions, traditionAllowed, traditionLoreHtml, isMagicSchool } from '../utils/maneuverService.js';
 import { ItemDescPanel } from '../utils/itemDescPanel.js';
 import { PackFilter } from '../utils/packFilter.js';
 import { MM_SCHOOLS, MM_SCHOOL_LORE } from '../data/magicManeuvers.js';
@@ -45,6 +45,7 @@ export class ManeuverDialog extends HandlebarsApplicationMixin(ApplicationV2) {
        own numbers and is untouched. */
     this.manage = !!actor && (options.manage ?? false);
     this._seeded = false;
+    this._seededOf = { magic: 0, combat: 0 };   // ticked on opening, of each kind
 
     this.slotsAvailable    = options.slotsAvailable
                              ?? (this.manage ? -1 : (ent?.remainingManeuvers ?? -1));
@@ -62,7 +63,10 @@ export class ManeuverDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     // State — restore previous selections so re-opening can't duplicate picks
     this._allManeuvers     = new Map(); // tradition → Map<degree, maneuver[]>
     this._selectedUuids    = new Set(options.initialSelectedUuids ?? []);
-    this._activeTradition  = null;
+    /* A tradition's key, or '@magic' / '@combat' for all of a kind. Managing opens
+       on the kind the class tables give: six schools stood by the alphabet among
+       forty combat traditions, and a wizard's first page was all sword work. */
+    this._activeTradition  = this.manage ? this.#ownKind() : null;
     this._activeDegree     = null;
     this._searchText       = '';
     this._sortBy           = 'degree'; // 'degree' | 'name' | 'tradition'
@@ -115,6 +119,7 @@ export class ManeuverDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       if (this.manage && !this._seeded) {
         this.#seedFromActor();
         this._seeded = true;
+        for (const kind of ['magic', 'combat']) this._seededOf[kind] = this.#selectedOf(kind);
       }
     }
 
@@ -144,6 +149,7 @@ export class ManeuverDialog extends HandlebarsApplicationMixin(ApplicationV2) {
           name:          t.label,
           known:         actorTraditions.has(t.key),
           selected:      this._selectedTraditions.has(t.key),
+          active:        this._activeTradition === t.key,
           // The magic schools carry their text in the module; a combat tradition
           // has none of its own, and its sidebar description is looked up from
           // the compendium on click.
@@ -168,6 +174,7 @@ export class ManeuverDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 
     return {
       traditions,
+      groups:            this.#groups(traditions),
       visibleManeuvers,
       activeTradition:   this._activeTradition,
       activeDegree:      this._activeDegree,
@@ -196,6 +203,57 @@ export class ManeuverDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       loadReport:        ManeuverService.lastLoadReport ?? null,
       freeManage:        slots === -1
     };
+  }
+
+  /* ── Magic and combat apart ───────────────────────────── */
+
+  /** The kind a hero's class tables give maneuvers of, as a view; null for both, or neither. */
+  #ownKind() {
+    const gives = (kind) => (this.entitlement?.kinds?.[kind]?.maneuversKnown ?? 0) > 0;
+    return gives('magic') === gives('combat') ? null : gives('magic') ? '@magic' : '@combat';
+  }
+
+  #inView(tradition) {
+    const view = this._activeTradition;
+    if (!view) return true;
+    return view.startsWith('@') ? (view === '@magic') === isMagicSchool(tradition) : view === tradition;
+  }
+
+  /** How many maneuvers of a kind are ticked now. */
+  #selectedOf(kind) {
+    return [...this._selectedUuids]
+      .filter(uuid => isMagicSchool(this._descMap.get(uuid)?.tradition ?? '') === (kind === 'magic')).length;
+  }
+
+  /**
+   * How many the hero would know of a kind, out of how many the class tables
+   * give. Ones a feature gave outright count against neither, as everywhere.
+   */
+  #tally(kind) {
+    const table = this.entitlement?.kinds?.[kind];
+    if (!table?.maneuversKnown) return null;
+    const known = table.knownCount + this.#selectedOf(kind) - this._seededOf[kind];
+    return { known, of: table.maneuversKnown, degree: table.maxDegree, over: known > table.maneuversKnown };
+  }
+
+  /** The sidebar's list in two parts, the hero's own kind first. */
+  #groups(traditions) {
+    const groups = ['magic', 'combat'].map(kind => {
+      const list = traditions.filter(t => isMagicSchool(t.key) === (kind === 'magic'));
+      const tally = this.manage ? this.#tally(kind) : null;
+      return {
+        kind,
+        key:    `@${kind}`,
+        active: this._activeTradition === `@${kind}`,
+        label:  game.i18n.localize(kind === 'magic' ? 'am.maneuvers.schools' : 'am.maneuvers.traditions'),
+        all:    game.i18n.localize(kind === 'magic' ? 'am.maneuvers.all-schools' : 'am.maneuvers.all-traditions'),
+        count:  list.reduce((n, t) => n + t.maneuverCount, 0),
+        tally,
+        tallyHint: tally ? game.i18n.format('am.maneuvers.tally-hint', { n: tally.of, degree: tally.degree }) : '',
+        traditions: list
+      };
+    }).filter(g => g.traditions.length);
+    return (this.entitlement?.kinds?.magic?.maneuversKnown ?? 0) > 0 ? groups : groups.reverse();
   }
 
   /** Slot cap in force right now (-1 = uncapped). */
@@ -234,8 +292,8 @@ export class ManeuverDialog extends HandlebarsApplicationMixin(ApplicationV2) {
       btn.addEventListener('click', () => {
         const t = btn.dataset.tradition;
         this._activeTradition = this._activeTradition === t ? null : t;
-        // Show tradition description in sidebar
-        if (this._activeTradition) {
+        // Show tradition description in sidebar; all of a kind has none
+        if (this._activeTradition && !this._activeTradition.startsWith('@')) {
           const name = btn.querySelector('span')?.textContent?.trim() ?? t;
           this.#loadSidebarDesc(name);
         } else {
@@ -315,7 +373,7 @@ export class ManeuverDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   #getVisibleManeuvers(knownUuids) {
     const results = [];
     for (const [tradition, degreeMap] of this._allManeuvers) {
-      if (this._activeTradition && tradition !== this._activeTradition) continue;
+      if (!this.#inView(tradition)) continue;
       if (this.allowedTraditions.length
           && !traditionAllowed(tradition, this.allowedTraditions)) continue;
 
@@ -406,6 +464,12 @@ export class ManeuverDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     if (counter) counter.textContent = this._selectedUuids.size;
     const tradCounter = this.element.querySelector('.am-selected-tradition-count');
     if (tradCounter) tradCounter.textContent = this._selectedTraditions.size;
+    for (const el of this.element.querySelectorAll('.am-kind-tally')) {
+      const tally = this.#tally(el.dataset.kind);
+      if (!tally) continue;
+      el.textContent = `${tally.known}/${tally.of}`;
+      el.classList.toggle('am-over', tally.over);
+    }
   }
 
   #actorHasTradition(tradition) {

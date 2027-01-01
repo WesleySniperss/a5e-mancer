@@ -636,7 +636,7 @@
       {{/if}}
       {{#if showMartialTab}}
         <a class="tab-option item" role="tab" data-tab="martial"
-          data-tab-id="martial" data-group="primary"><span class="tab-title">Martial</span></a>
+          data-tab-id="martial" data-group="primary"><span class="tab-title">Maneuvers</span></a>
       {{/if}}
       <a class="tab-option item" role="tab" data-tab="inventory"
         data-tab-id="inventory" data-group="primary"><span class="tab-title">Inventory</span></a>
@@ -1113,6 +1113,16 @@
           {{#each favorites}}
             {{~> tidy-row starred=true subtitle=this.activationLabel
                          c1=true cell1=this.atkBonus c2=true cell2=this.dmgFull}}
+          {{/each}}
+        {{/tidy-table}}
+      {{/if}}
+
+      {{#if elites.length}}
+        {{~#> tidy-table key="elite" label=eliteHeading count=elites.length
+                        c1=true col1="Save" c2=true col2="Damage"}}
+          {{#each elites}}
+            {{~> tidy-row starred=true subtitle=this.activationLabel
+                         c1=true cell1=this.save c2=true cell2=this.dmgFull}}
           {{/each}}
         {{/tidy-table}}
       {{/if}}

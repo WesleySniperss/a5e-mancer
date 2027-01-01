@@ -149,6 +149,7 @@ export class MagicCast {
       const foes = from ? list.filter(x => MagicField.foes(from, token(x))) : list;
       if (foes.length || ENEMIES_ONLY.has(c.id)) list = foes;
     }
+    if (rider.reach) list = list.filter(x => MagicEffects.within(c.caster, x, rider.reach));
     return rider.fits ? list.filter(x => rider.fits({ ...c, on: [x] }, x.doc)) : list;
   }
 
@@ -288,7 +289,8 @@ export class MagicCast {
       chips.push(`<span class="am-magic-pair">${this.#chip('hit', what, { i, icon: 'fa-solid fa-heart-crack', tip: say('hit-tip') })}${this.#chip('half', '½', { i, tip: say('half-tip', { n: Math.floor(h.n / 2) }), cls: 'am-magic-half' })}</span>`);
     });
     (magic.saves ?? []).forEach((s, i) => {
-      if (mayTouch(s)) chips.push(this.#chip('save', say('save', { who: s.name, ability: MagicEffects.ability(s.ability), dc: s.dc }), { i, icon: 'fa-solid fa-dice-d20' }));
+      if (s.done !== undefined) chips.push(`<span class="am-magic-done"><i class="fa-solid fa-check"></i> ${MagicEffects.esc(say('saved', { who: s.name, n: s.done, dc: s.dc }))}</span>`);
+      else if (mayTouch(s)) chips.push(this.#chip('save', say('save', { who: s.name, ability: MagicEffects.ability(s.ability), dc: s.dc }), { i, icon: 'fa-solid fa-dice-d20' }));
     });
     const caster = MagicField.doc(magic.caster);
     if (magic.pick && !magic.on?.length && caster?.isOwner && !this.#usedOnSheet(message)) {
@@ -356,7 +358,7 @@ export class MagicCast {
       case 'back': this.#choosing.delete(message.id); return this.#redraw(message.id);
       case 'hit': return this.#deal(message, flags.magic, i, false);
       case 'half': return this.#deal(message, flags.magic, i, true);
-      case 'save': return this.#save(flags.magic.saves[i]);
+      case 'save': return this.#save(flags.magic.saves[i], { note: message.id, i });
       case 'pick': return this.#pick(message, flags.magic, i);
       case 'ask': return this.#answer(message, flags.magicAsk, i);
       case 'let-go': return this.#letGo(message, flags.magicAsk);
@@ -379,7 +381,11 @@ export class MagicCast {
     if (rider.who === 'all') return this.#use({ ...c, on: offer.on });
     if (!rider.who) return this.#use(c);
     const on = offer.on.length ? offer.on : this.#candidates(c, this.#targets());
-    if (!on.length && !rider.anyone) { ui.notifications.warn(game.i18n.localize('am.magic.target-first')); return; }
+    if (!on.length && !rider.anyone) {
+      const at = this.#targets(), far = rider.reach && at.length && at.every(x => !MagicEffects.within(c.caster, x, rider.reach));
+      ui.notifications.warn(far ? game.i18n.format('am.magic.too-far', { n: rider.reach }) : game.i18n.localize('am.magic.target-first'));
+      return;
+    }
     if (on.length > 1 && offer.on.length) { this.#choosing.set(card.id, { id }); return this.#redraw(card.id); }
     return this.#onto(c, on[0] ?? null);
   }
@@ -461,11 +467,12 @@ export class MagicCast {
     }
   }
 
-  static async #save(save) {
+  static async #save(save, from = {}) {
+    if (save.done !== undefined) return;
     const actor = MagicField.actorOf(save) ?? MagicField.doc(save.actor);
     if (!actor?.isOwner) return;
     const { token, name, ...context } = save;
-    ConditionAutomation.expectSave(actor, save.ability, { ...context, kind: save.kind ?? 'magic' });
+    ConditionAutomation.expectSave(actor, save.ability, { ...context, ...from, kind: save.kind ?? 'magic' });
     await actor.rollSavingThrow(save.ability, { dc: save.dc });
   }
 

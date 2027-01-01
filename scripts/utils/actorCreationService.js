@@ -9,6 +9,7 @@ import { OriginSpells } from './originSpells.js';
 import { BuilderEquipment } from './builderEquipment.js';
 import { BuilderState } from './builderState.js';
 import { TokenVision } from './tokenVision.js';
+import { FreshPools } from './freshPools.js';
 import { applyItemIcon } from '../data/a5eIcons.js';
 
 export class ActorCreationService {
@@ -92,6 +93,8 @@ export class ActorCreationService {
           await actor.update({ 'system.attributes.hp.value': max });
         }
       } catch (err) { AM.log(2, 'Starting hit points could not be set:', err); }
+      // And so are its spell slots, spell points and exertion
+      await FreshPools.fill(actor);
 
       ui.notifications.info(
         game.i18n.format('am.app.character-created', { name: actor.name }),

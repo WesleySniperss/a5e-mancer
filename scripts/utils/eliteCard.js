@@ -1,11 +1,12 @@
 import { AM } from '../am.js';
-import { deedPicture } from '../data/eliteKinds.js';
 import { CardLook } from './cardLook.js';
 import { ConditionAutomation } from './conditionAutomation.js';
+import { Elite } from './elite.js';
 import { EliteBlow } from './eliteBlow.js';
 import { DEEDS } from './eliteDeeds.js';
 import { EliteDoing } from './eliteDoing.js';
 import { EliteField } from './eliteField.js';
+import { EliteItems } from './eliteItems.js';
 import { EliteTemper } from './eliteTemper.js';
 import { EliteTies } from './eliteTies.js';
 import { FallBack } from './fallBack.js';
@@ -13,7 +14,8 @@ import { MagicField } from './magicField.js';
 
 /**
  * The card of an elite's ability, for the whole table: what it does, whom it has
- * caught, and what became of them.
+ * caught, and what became of them. Its name, its words, its save and its damage are
+ * those of the ability on the creature's sheet (EliteItems).
  *
  * A player saves, or answers, on the row of their own creature; the GM deals it
  * out with one button, which rolls for whoever has not. All of it is kept in the
@@ -43,41 +45,37 @@ export class EliteCard {
 
   static #say(key, data) { return EliteTies.say(`card.${key}`, data); }
 
-  /** An ability's words, with whom it is for */
-  static rule(id, whom) { return EliteTies.say(`${id}.rule`, { target: whom }); }
-
   /* ── done ────────────────────────────────────────────────── */
 
   /** The ability used, from where everybody stands now. On a GM's client; null when it would catch nobody */
   static async play(first, id) {
     const e = EliteTemper.read(first), deed = DEEDS[id];
     if (!e || !deed) return null;
-    const field = new EliteField(e), plan = deed.plan(field), title = EliteTies.say(`${id}.name`), whom = field.target;
+    const field = new EliteField(e), plan = deed.plan(field), title = EliteItems.name(e.actor, id), whom = field.target;
     const wrong = plan.short ? this.#say('too-far', { name: e.token.name, hero: whom?.name ?? '' }) : !plan.struck.length && !plan.empty ? this.#say('nobody', { deed: title }) : null;
     if (wrong) { ui.notifications.warn(wrong); return null; }
 
-    const state = {
-      id, by: e.token.uuid, first: first.uuid, target: whom?.uuid ?? null, save: deed.save ?? null, dc: EliteBlow.dc(e.actor),
+    const figures = EliteItems.figures(e.actor, id), state = {
+      id, by: e.token.uuid, first: first.uuid, target: whom?.uuid ?? null, save: figures.save, dc: figures.dc,
       parts: [], dice: '', dealt: 0, said: '', after: '', done: false, rows: plan.struck.map(x => this.#row(x.t ? x : { t: x }))
     };
     const doing = new EliteDoing(e, state, field), rolls = [];
     if (!deed.still && (!deed.bare || deed.rolls) && (state.rows.length || deed.marks)) {
-      const own = EliteDoing.typeOf(e.actor, deed), sum = new Map();
-      for (const actor of deed.strikers?.(doing, plan) ?? [e.actor]) for (const { type, formula } of EliteBlow.hit(actor)) {
-        const roll = await new Roll(formula, actor.getRollData()).evaluate();
+      /* Its own people strike with what they have themselves; more damage by the way it fights is for it alone */
+      const sum = new Map(), more = Elite.times(e.actor);
+      for (const actor of deed.strikers?.(doing, plan) ?? [e.actor]) for (const { type, formula } of actor === e.actor ? figures.damage : EliteBlow.hit(actor)) {
+        const roll = await new Roll(formula, actor === e.actor ? figures.data : actor.getRollData()).evaluate();
         rolls.push(roll);
-        sum.set(own ?? type, (sum.get(own ?? type) ?? 0) + Math.max(0, roll.total));
+        sum.set(type, (sum.get(type) ?? 0) + Math.max(0, roll.total) * (actor === e.actor ? more : 1));
       }
-      const times = deed.times ?? 1;
-      state.parts = [...sum].map(([type, n]) => ({ type, n: Math.max(1, Math.floor(n * times)) }));
-      const dice = rolls.map(r => r.formula).join(' + ');
-      state.dice = times === 1 ? dice : `(${dice}) × ${times}`;
+      state.parts = [...sum].map(([type, n]) => ({ type, n: Math.max(1, Math.floor(n)) }));
+      state.dice = rolls.map(r => r.formula).join(' + ') + (more === 1 ? '' : ` × ${more}`);
     }
     state.said = [await deed.act?.(doing, plan)].flat(2).filter(Boolean).join(' ');
-    if (deed.now || !state.rows.length) await doing.finish();
+    if ((deed.now && !state.save) || !state.rows.length) await doing.finish();
     const gms = e.token.hidden ? { whisper: game.users.filter(u => u.isGM).map(u => u.id) } : {};
     const message = await ChatMessage.create({
-      content: CardLook.body({ img: deedPicture(id), title, text: this.rule(id, FallBack.esc(whom?.name ?? '')) }),
+      content: CardLook.body({ img: EliteItems.picture(e.actor, id), title, text: EliteItems.rule(e.actor, id, FallBack.esc(whom?.name ?? '')) }),
       speaker: ChatMessage.getSpeaker({ actor: e.actor, alias: e.token.name }), style: CONST.CHAT_MESSAGE_STYLES.OTHER,
       ...(rolls.length ? { rolls, sound: CONFIG.sounds.dice } : {}), ...gms,
       flags: { [AM.ID]: { [this.FLAG]: state } }

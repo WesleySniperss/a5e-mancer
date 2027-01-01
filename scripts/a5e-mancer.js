@@ -32,6 +32,7 @@ import { EffectKeys } from './utils/effectKeys.js';
 import { PressAttack } from './utils/pressAttack.js';
 import { Elite } from './utils/elite.js';
 import { EliteTurns } from './utils/eliteTurns.js';
+import { EliteItems } from './utils/eliteItems.js';
 import { EliteTemper } from './utils/eliteTemper.js';
 import { EliteTies } from './utils/eliteTies.js';
 import { EliteCard } from './utils/eliteCard.js';
@@ -93,7 +94,7 @@ Hooks.on('init', () => {
   // Press the Attack: its die against the pressed creature, Exposed, ended by Fall Back - see pressAttack.js
   try { PressAttack.install(); } catch (err) { console.error('a5e-mancer | press the attack:', err); }
   // The skull at the top of a monster's sheet makes it an elite: figures (elite.js), a second turn (eliteTurns.js), whom it goes for (eliteTemper.js), three abilities of its kind (eliteActs.js)
-  try { Elite.install(); EliteTurns.install(); EliteTemper.install(); EliteTies.install(); EliteCard.install(); EliteActs.install(); EliteMap.install(); EliteLook.install(); EliteDialog.install(); } catch (err) { console.error('a5e-mancer | elite:', err); }
+  try { Elite.install(); EliteItems.install(); EliteTurns.install(); EliteTemper.install(); EliteTies.install(); EliteCard.install(); EliteActs.install(); EliteMap.install(); EliteLook.install(); EliteDialog.install(); } catch (err) { console.error('a5e-mancer | elite:', err); }
   // The world's House Rules folder: an actor's item follows its master there - see houseRules.js
   try { HouseRules.install(); } catch (err) { console.error('a5e-mancer | house rules:', err); }
 

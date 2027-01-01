@@ -8,7 +8,8 @@
  *             redrawing of the map, so it only looks.
  *   fits(f)   whether it makes sense to get it ready now (left out: always)
  *   save      the ability saved with; without one nobody saves
- *   type      damage of this type instead of its main attack's; 'element' is its own
+ *   type      damage of this type instead of its main attack's: whoever is thrown at a
+ *             wall is not hurt by its teeth; 'element' is its own
  *   times     how many times the damage of one hit of its main attack
  *   bare      no damage to whoever it catches: whatever it does is in the rest.
  *             With `rolls` a hit is rolled all the same, for that rest to use
@@ -46,7 +47,7 @@ export const DEEDS = {
 
   /* ── giants ──────────────────────────────────────────────── */
   hurl: {
-    save: 'dex',
+    save: 'dex', type: 'bludgeoning',
     plan: (f) => {
       if (!f.target) return { struck: [] };
       const held = f.near(10, [...f.heroes, ...f.friends].filter(t => t !== f.target))[0] ?? null;
@@ -58,8 +59,8 @@ export const DEEDS = {
     },
     always: (c, row) => (row.thrown ? c.status(row, 'prone') : null)
   },
-  quake: { save: 'dex', times: 0.5, plan: (f) => ring(f, 30, t => (Number(t.elevation) || 0) <= (Number(f.me.elevation) || 0)), fail: (c, row) => c.status(row, 'prone') },
-  bury: { save: 'dex', plan: (f) => burst(f, 10), fail: (c, row) => c.tie(row, 'buried', { statuses: ['restrained'] }) },
+  quake: { save: 'dex', type: 'bludgeoning', times: 0.5, plan: (f) => ring(f, 30, t => (Number(t.elevation) || 0) <= (Number(f.me.elevation) || 0)), fail: (c, row) => c.status(row, 'prone') },
+  bury: { save: 'dex', type: 'bludgeoning', plan: (f) => burst(f, 10), fail: (c, row) => c.tie(row, 'buried', { statuses: ['restrained'] }) },
 
   /* ── beasts ──────────────────────────────────────────────── */
   scent: {
@@ -72,7 +73,7 @@ export const DEEDS = {
     asks: (row) => (row.near ?? []).map(t => ({ what: `take:${t.uuid}`, say: 'takes', name: t.name })),
     fail: (c, row) => c.tie(row, 'held', { statuses: ['grappled'] })
   },
-  run: { save: 'dex', plan: (f) => strip(f, f.speed, 5 * f.me.width), act: (c) => c.dash(c.target, c.field.speed), fail: (c, row) => c.status(row, 'prone') },
+  run: { save: 'dex', type: 'bludgeoning', plan: (f) => strip(f, f.speed, 5 * f.me.width), act: (c) => c.dash(c.target, c.field.speed), fail: (c, row) => c.status(row, 'prone') },
   drag: {
     save: 'str',
     plan: (f) => one(f, { mode: f.target && f.near(5, f.heroes, f.target).length ? 1 : 0 }, !!f.target && f.comes(f.target)),
@@ -97,7 +98,7 @@ export const DEEDS = {
   /* ── dragons ─────────────────────────────────────────────── */
   wall: { save: 'dex', type: 'element', plan: (f) => strip(f, 60, 5), act: (c, p) => c.lay('fire', p.ground?.[0], 'second') },
   gale: {
-    save: 'str', bare: true, rolls: true, plan: (f) => { const p = ring(f, 20); return { ...p, struck: p.struck.reverse() }; },
+    save: 'str', type: 'bludgeoning', bare: true, rolls: true, plan: (f) => { const p = ring(f, 20); return { ...p, struck: p.struck.reverse() }; },
     fail: async (c, row) => {
       const to = await c.push(row, 20);
       return [c.did('pushed', to.feet), ...(to.wall ? [await c.hurt(row), await c.status(row, 'prone')] : [])];
@@ -169,7 +170,7 @@ export const DEEDS = {
   /* ── constructs ──────────────────────────────────────────── */
   motion: { save: 'dex', plan: (f) => ring(f, 60, t => went(f.kept.went, t) > 0) },
   through: {
-    save: 'str',
+    save: 'str', type: 'bludgeoning',
     plan: (f) => {
       if (!f.target) return { struck: [] };
       const g = f.line(f.target, Math.min(60, f.feet(f.me, f.target)), 5 * f.me.width), first = f.near(Infinity, f.under(g))[0];
@@ -179,7 +180,7 @@ export const DEEDS = {
     fail: async (c, row) => c.did('pushed', (await c.push(row, 15)).feet)
   },
   magnet: {
-    save: 'str', bare: true, rolls: true, fits: (f) => f.heroes.some(t => f.metal(t)),
+    save: 'str', type: 'bludgeoning', bare: true, rolls: true, fits: (f) => f.heroes.some(t => f.metal(t)),
     plan: (f) => {
       const p = ring(f, 40);
       return { ...p, struck: p.struck.map(t => ({ t, metal: f.metal(t) })).filter(r => r.metal || f.feet(f.me, r.t) <= 5) };
@@ -234,7 +235,7 @@ export const DEEDS = {
       if (!p.men.length) return c.did('alone');
       const moves = [];
       for (const m of p.men) if (!c.near({ token: m.uuid }, c.target)) moves.push([m, c.beside(m, c.target, moves)]);
-      await c.move(moves);
+      await c.move(moves, { own: moves.map(([m]) => m) });
       return c.did('men', p.men.map(m => m.name).join(', '));
     },
     strikers: (c, p) => (p.men.length ? p.men.map(m => m.actor) : [c.actor, c.actor])

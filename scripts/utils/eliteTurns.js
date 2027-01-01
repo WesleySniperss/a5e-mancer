@@ -14,6 +14,9 @@ import { MagicField } from './magicField.js';
  * is found anew at the start of a round, never in the middle of one, so nobody's
  * turn is lost or taken twice; an initiative the GM has given it by hand stays.
  *
+ * A legendary creature has none: it has other creatures' turns to act in, and uses
+ * its abilities there.
+ *
  * It is a turn and not a new round for the creature: a5e recharges what comes
  * back each round, and ends what lasts till its turn, on the first one.
  * The active GM's client does all of it.
@@ -21,12 +24,12 @@ import { MagicField } from './magicField.js';
 export class EliteTurns {
 
   static FLAG = 'second';
-  static WAYS = ['acts', 'twice', 'half', 'double', ''];
+  static WAYS = ['acts', 'legendary', 'twice', 'half', 'double', ''];
 
   /** (first combatant) => what its second turn is called in the order of turns, or null; filled in by EliteActs */
   static called = null;
-  /** (first combatant) => Promise, before its second turn is made; filled in by EliteActs */
-  static onNew = null;
+  /** (first combatant) => Promise, for every elite of a fight, each time the order of turns is looked over and before its second turn is made; filled in by EliteActs */
+  static onElite = null;
 
   static install() {
     const proto = CONFIG.Combatant?.documentClass?.prototype;
@@ -71,13 +74,20 @@ export class EliteTurns {
 
   /**
    * How an elite fights: 'acts', two turns and an ability of its kind on the
-   * second; 'twice', two ordinary ones; 'half' and 'double', one with more damage
-   * (Elite.times); '', one as printed. A blow chosen up to 2.99.17, when there
-   * were no two turns, counts as 'acts'; an ability of the book's own as ''.
+   * second; 'legendary', its abilities are legendary actions; 'twice', two ordinary
+   * turns; 'half' and 'double', one with more damage (Elite.times); '', one as
+   * printed. In the last four it may still use an ability in place of its attacks. A
+   * blow chosen up to 2.99.17, when there were no two turns, counts as 'acts'; an
+   * ability of the book's own as ''.
    */
   static way(actor) {
     const elite = Elite.of(actor), strike = elite?.strike;
     return strike === undefined || strike === null ? '' : this.WAYS.includes(strike) ? strike : elite.book ? '' : 'acts';
+  }
+
+  /** Does it get an ability ready that the table hears of beforehand? */
+  static tells(actor) {
+    return ['acts', 'legendary'].includes(this.way(actor));
   }
 
   static #wants(first) {
@@ -109,6 +119,10 @@ export class EliteTurns {
 
   static async #keep(combat, round) {
     if (!game.combats.has(combat.id)) return;
+    for (const c of [...combat.combatants]) if (!this.isSecond(c) && c.token && c.actor?.type === 'npc' && c.actor.system.details?.elite) {
+      try { await this.onElite?.(c); } catch (err) { AM.log(1, `Elite: ${c.name} is not ready:`, err); }
+    }
+    if (!game.combats.has(combat.id)) return;
     const had = new Set(), gone = [], made = [], set = [];
     for (const second of combat.combatants.filter(c => this.isSecond(c))) {
       const first = this.firstOf(second);
@@ -123,7 +137,6 @@ export class EliteTurns {
       if (Object.keys(changes).length) set.push({ _id: second.id, ...changes });
     }
     for (const first of combat.combatants.filter(c => !this.isSecond(c) && !had.has(c) && this.#wants(c))) {
-      await this.onNew?.(first);
       const at = this.place(first);
       made.push({
         tokenId: first.tokenId, sceneId: first.sceneId, actorId: first.actorId, hidden: first.hidden, img: first._source.img ?? null,

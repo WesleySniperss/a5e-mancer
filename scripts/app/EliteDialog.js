@@ -1,8 +1,7 @@
 import { AM } from '../am.js';
-import { deedPicture, KINDS } from '../data/eliteKinds.js';
+import { KINDS } from '../data/eliteKinds.js';
 import { Elite } from '../utils/elite.js';
-import { EliteCard } from '../utils/eliteCard.js';
-import { EliteTemper } from '../utils/eliteTemper.js';
+import { EliteItems } from '../utils/eliteItems.js';
 import { EliteTies } from '../utils/eliteTies.js';
 import { EliteTurns } from '../utils/eliteTurns.js';
 import { FallBack } from '../utils/fallBack.js';
@@ -10,14 +9,16 @@ import { FallBack } from '../utils/fallBack.js';
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 
 /**
- * An elite's choices: whom it goes for, how it fights, and of what kind its three
- * abilities are; each of them is told there, with what the party can do about it.
+ * An elite's settings: whom it goes for, how it fights, of what kind its abilities
+ * are, the legendary answer and the flame on its token. Everything is chosen already
+ * when the skull is pressed, so nobody has to come here.
  *
- * It opens beside the sheet when the skull has made a creature elite, with
- * everything chosen already, so closing it is an answer too. Afterwards it is
- * reached from the sheet's own menu, or by the right button on the skull: most
- * monsters here open in a5e's sheet, where nothing else of ours stands.
- * Every choice is written at once. One window for all elites, not one apiece.
+ * The abilities themselves are on the creature's sheet (EliteItems), and this never
+ * opens by itself: up to 2.99.18 it did, with the abilities in it, and the user asked
+ * what that separate menu was (2026-12-31: "these abilities have to be on the character
+ * sheet"). It is reached from the sheet's own menu, or by the right button on the
+ * skull. Every choice is written at once, and the sheet follows. One window for all
+ * elites, not one apiece.
  *
  * It is one of Foundry's own forms, and has no style of this module (2026-12-30: "the
  * interface, please, make it match the general interface"): Carolingian UI, or any other
@@ -36,14 +37,12 @@ export class EliteDialog extends HandlebarsApplicationMixin(ApplicationV2) {
     id: 'a5e-mancer-elite',
     tag: 'form',
     classes: ['am-elite-dialog'],
-    position: { width: 600, height: 'auto' },
-    window: { icon: 'fa-solid fa-skull', resizable: false, minimizable: true, contentClasses: ['standard-form'] },
-    actions: { eliteTell: EliteDialog.#onTell, eliteOrdinary: EliteDialog.#onOrdinary }
+    position: { width: 560, height: 'auto' },
+    window: { icon: 'fa-solid fa-skull', resizable: false, minimizable: true, contentClasses: ['standard-form'] }
   };
 
   static PARTS = {
-    main: { template: 'modules/a5e-mancer/templates/elite-dialog.hbs', scrollable: [''] },
-    footer: { template: 'templates/generic/form-footer.hbs' }
+    main: { template: 'modules/a5e-mancer/templates/elite-dialog.hbs', scrollable: [''] }
   };
 
   get title() {
@@ -53,10 +52,6 @@ export class EliteDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   /* ── reaching it ─────────────────────────────────────────── */
 
   static install() {
-    Elite.onTurned = async (actor) => {
-      if (actor.system.details?.elite) await this.show(actor);
-      else if (this.#open?.actor?.uuid === actor.uuid) await this.#open.close();
-    };
     Hooks.on('getHeaderControlsActorSheetV2', (app, controls) => {
       const actor = app.document;
       if (!this.#minds(actor)) return;
@@ -103,8 +98,7 @@ export class EliteDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 
   static async show(actor) {
     if (!actor || !game.user.isGM) return null;
-    await Elite.adopt(actor);
-    await Elite.takeBlow(actor);
+    await EliteItems.ensure(actor);
     const open = this.#open?.rendered ? this.#open : (this.#open = new EliteDialog(actor));
     open.actor = actor;
     return open.render({ force: true, position: open.rendered ? {} : this.#beside(actor), window: { title: open.title } });
@@ -132,26 +126,17 @@ export class EliteDialog extends HandlebarsApplicationMixin(ApplicationV2) {
 
   async _prepareContext() {
     const say = (key, data) => data ? game.i18n.format(`am.elite.${key}`, data) : game.i18n.localize(`am.elite.${key}`);
-    const actor = this.actor, elite = Elite.of(actor) ?? {}, made = !!elite.hp, who = elite.who ?? '', way = EliteTurns.way(actor), kind = EliteTemper.kind(actor);
-    const goes = EliteTemper.goes(actor), deed = (id) => ({
-      img: deedPicture(id), name: EliteTies.say(`${id}.name`), rule: EliteCard.rule(id, goes), answer: say('answers-with', { text: EliteTies.say(`${id}.answer`) })
-    });
+    const actor = this.actor, elite = Elite.of(actor) ?? {}, made = !!elite.hp, who = elite.who ?? '', way = EliteTurns.way(actor), kind = EliteItems.kind(actor);
     /* Its figures are its own damage, or the book's: more damage goes only with those doubled here */
-    const rule = EliteTemper.rule(actor), legendary = Elite.legendary(actor), ways = made ? [...(legendary || way === '' ? [''] : []), 'acts', 'twice', 'half', 'double'] : ['', 'acts', 'twice'];
+    const ways = [...(Elite.legendary(actor) || way === 'legendary' ? ['legendary'] : []), 'acts', 'twice', ...(made ? ['half', 'double'] : []), ...(!made || way === '' ? [''] : [])];
     return {
       id: this.id,
       got: [made ? say('got', { hp: elite.hp.set, was: elite.hp.base }) : say('got-book'), elite.healed ? say('got-healed', elite.healed) : ''].filter(Boolean).join(' '),
-      who: ['', ...EliteTemper.WHO].map(value => ({ value, label: say(`who-${value || 'none'}`), selected: value === who })),
+      who: ['', ...Elite.WHO].map(value => ({ value, label: say(`who-${value || 'none'}`), selected: value === who })),
       whoHint: say(`hint-${who || 'none'}`),
-      wayHint: legendary && way === '' ? say('hint-legendary') : '',
       ways: ways.map(value => ({ value, label: say(`way-${value || 'none'}`), selected: value === way })),
-      kinds: way === 'acts' ? Object.keys(KINDS).map(value => ({ value, label: EliteTies.say(`kind.${value}`), selected: value === kind })) : null,
-      deeds: way === 'acts' ? EliteTemper.deeds(actor).map(deed) : null,
-      answer: !!elite.answer, look: elite.look !== false,
-      buttons: [
-        { type: 'button', action: 'eliteOrdinary', icon: 'fa-solid fa-rotate-left', label: 'am.elite.ordinary' },
-        ...(rule ? [{ type: 'button', action: 'eliteTell', icon: 'fa-solid fa-comment', label: 'am.elite.tell', tooltip: FallBack.esc(rule) }] : [])
-      ]
+      kinds: Object.keys(KINDS).map(value => ({ value, label: EliteTies.say(`kind.${value}`), selected: value === kind })),
+      answer: !!elite.answer, look: elite.look !== false
     };
   }
 
@@ -174,15 +159,8 @@ export class EliteDialog extends HandlebarsApplicationMixin(ApplicationV2) {
   }
 
   async #write(actor, key, value) {
-    if (actor.system.details?.elite) await actor.update({ [`flags.${AM.ID}.${Elite.FLAG}.${key}`]: value });
-  }
-
-  static async #onTell() {
-    await EliteTemper.tell(this.actor);
-  }
-
-  static async #onOrdinary() {
-    await this.close();
-    await Elite.toggle(this.actor);
+    if (!actor.system.details?.elite) return;
+    await actor.update({ [`flags.${AM.ID}.${Elite.FLAG}.${key}`]: value });
+    await EliteItems.sync(actor, key);
   }
 }

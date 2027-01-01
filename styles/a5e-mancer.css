@@ -1938,6 +1938,9 @@ button.lu-levels-title {
 
 .am-tradition-known { color: var(--am-success); font-size: 0.7rem; }
 
+/* How many of a kind are chosen, of how many the class tables give */
+.am-sidebar-section h4.am-kind-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
+
 .am-degree-filters { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 
 .am-degree-btn {
@@ -3879,6 +3882,50 @@ body.crlngn-ui #combat-popout nav.combat-controls button.combat-control.icon[cla
 
 .application.am-builder .am-chosen-line { margin: 0.2rem 0; }
 .application.am-builder .am-take-tradition { width: auto; height: auto; padding: 0.3rem 0.8rem; margin-block: 0.4rem; }
+
+/* ── What is an elite's own, on a5e's sheet (utils/eliteItems.js) ──────────
+   a5e draws its rows itself, so ours are known by their pictures, whose path ends in
+   "?elite" or, for a maneuver, "?elite-maneuver". The elite's red down the side of
+   each. Among the favourites, which are one list, a heading before the first of them;
+   on the page of maneuvers a5e gives them one, and it is turned red. The red is the
+   one a5e marks the open page with. Only on the sheet of one that has some
+   (.am-elite-sheet): looking for them is work at every change of a row. */
+.am-elite-sheet .a5e-item:has(> .a5e-item__roll-button > .a5e-item__image[src*="?elite"]) {
+  --am-elite-red: var(--a5e-primary-nav-item-active-color, #842c2b);
+  padding-inline-start: 0.5rem;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--am-elite-red) 32%, transparent), transparent 60%);
+  box-shadow: inset 3px 0 var(--am-elite-red);
+}
+.am-elite-sheet .category-container:has(> .a5e-section-header .fa-star) > .a5e-item-list
+  > :is(:first-child, :not(:has(.a5e-item__image[src*="?elite"])) + *) > .a5e-item:has(> .a5e-item__roll-button > .a5e-item__image[src*="?elite"]) {
+  margin-block-start: 1.9rem;
+
+  &::before,
+  &::after {
+    position: absolute;
+    inset: auto 0 100%;
+    padding: 0.125rem 0.5rem;
+    color: var(--a5e-section-color, #f6f1ea);
+  }
+  &::before {
+    content: var(--am-elite-heading, "Elite Maneuvers");
+    padding-inline-start: 1.65rem;
+    border-radius: var(--a5e-border-radius-standard, 2px) var(--a5e-border-radius-standard, 2px) 0 0;
+    background: var(--am-elite-red);
+    font: var(--am-heading-weight, 400) var(--a5e-text-sm, 0.833rem) / 1.25 var(--font-h3, serif);
+  }
+  /* The skull apart from the words: solid, as the star over the favourites is, whatever they weigh */
+  &::after {
+    content: "\f54c";
+    font: 900 var(--a5e-text-xs, 0.694rem) / calc(1.25 * var(--a5e-text-sm, 0.833rem)) "Font Awesome 7 Pro", "Font Awesome 6 Pro";
+    pointer-events: none;
+  }
+}
+/* a5e's own headings are plain, and Carolingian UI makes them bold */
+body.crlngn-ui { --am-heading-weight: 600; }
+.am-elite-sheet .category-container:has(.a5e-item__image[src$="?elite-maneuver"]):not(:has(> .a5e-section-header .fa-star)) > .a5e-section-header {
+  background: var(--a5e-primary-nav-item-active-color, #842c2b);
+}
 
 /* ── No blur behind windows (setting windowBlur) ──────────
    Foundry's own windows, menu and tooltips, and the small pieces of an a5e
